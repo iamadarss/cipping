@@ -79,6 +79,8 @@ def create_app():
         template_folder=str(template_dir),
         static_folder=str(static_dir)
     )
+    app.config["TEMPLATES_AUTO_RELOAD"] = True
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
     app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024 * 1024  # 1 GB
     app.config["SECRET_KEY"] = config.SECRET_KEY
@@ -104,11 +106,9 @@ def create_app():
     from routes.projects import projects_bp
     from routes.editor import editor_bp
     from routes.media_thumbnail import media_thumbnail_bp
-    from routes.workflows_api import workflows_bp
     from routes.settings import settings_bp
     app.register_blueprint(media_thumbnail_bp)
     app.register_blueprint(editor_bp)
-    app.register_blueprint(workflows_bp)
     app.register_blueprint(settings_bp)
 
     app.register_blueprint(home_bp)

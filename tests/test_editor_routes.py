@@ -104,7 +104,6 @@ def test_editor_endpoints_reachability(client, seeded_env):
         ("GET", "/editor/api/media/list", None),
         # AI Studio & Copilot
         ("POST", "/editor/api/editor/ai/analyze", {}),
-        ("POST", "/editor/api/editor/ai/detect-silence", {}),
         ("POST", "/editor/api/editor/ai/smart-reframe", {}),
         ("POST", "/editor/api/editor/copilot/query", {"query": "make a cut"}),
         ("POST", "/editor/api/editor/copilot/record", {"action": "split"}),

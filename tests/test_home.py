@@ -92,7 +92,7 @@ def test_step1_and_step2_dashboard_layout():
     assert 'data-panel="2"' in html
     assert 'class="step2-full-settings"' in html
     assert 'class="settings-studio-grid"' in html
-    assert 'id="btnToggleAllSettings"' in html
+    assert 'id="cfgClippingEngineSelect"' in html
 
     # Extract Step 2 HTML slice
     step2_start = html.find('data-panel="2"')
@@ -106,7 +106,6 @@ def test_step1_and_step2_dashboard_layout():
 
     # Step 2 Accordions with inline SVGs present
     assert 'Target Aspect Ratio' in step2_html
-    assert ('Scene Detection' in step2_html or 'Clipping Strategy' in step2_html)
     assert ('Speech-to-Text' in step2_html or 'Language & Translation' in step2_html)
     assert 'Subtitles' in step2_html
     assert 'Animated Captions' in step2_html
@@ -118,8 +117,4 @@ def test_step1_and_step2_dashboard_layout():
     assert 'value="16:9"' in step2_html
     assert 'value="1:1"' in step2_html
     assert 'value="4:5"' in step2_html
-
-    # Slider threshold
-    assert 'id="sceneThresholdRange"' in step2_html
-    assert 'id="sceneThresholdDisplay"' in step2_html
 

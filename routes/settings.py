@@ -561,6 +561,214 @@ def delete_model():
     return jsonify({"success": False, "message": "Model file not found on disk"}), 404
 
 
+# ---------------------------------------------------------------------------
+# Offline Embedding Models (Sentence-Transformers) Endpoints
+# ---------------------------------------------------------------------------
+
+
+@settings_bp.route("/api/models/embeddings", methods=["GET"])
+def get_embedding_models():
+    """List all 4 curated Sentence-Transformer models with real disk status & size."""
+    from services.model_manager import model_manager
+    models = model_manager.list_models()
+    active_id = model_manager.get_active_model_id()
+    return jsonify({
+        "success": True,
+        "models": models,
+        "active_model_id": active_id,
+        "storage_dir": str(model_manager.storage_dir)
+    })
+
+
+@settings_bp.route("/api/models/embeddings/download", methods=["POST"])
+def download_embedding_model():
+    """Trigger background download of a sentence-transformer model."""
+    from services.model_manager import model_manager
+    data = request.get_json(silent=True) or {}
+    model_id = (data.get("model_id") or data.get("model_name") or "").strip()
+    res = model_manager.download_model(model_id)
+    return jsonify(res)
+
+
+@settings_bp.route("/api/models/embeddings/set-active", methods=["POST"])
+def set_active_embedding_model():
+    """Set the active model for offline clipping."""
+    from services.model_manager import model_manager
+    data = request.get_json(silent=True) or {}
+    model_id = (data.get("model_id") or data.get("model_name") or "").strip()
+    res = model_manager.set_active_model(model_id)
+    return jsonify(res)
+
+
+@settings_bp.route("/api/models/embeddings/<path:model_id>", methods=["DELETE"])
+def delete_embedding_model(model_id):
+    """Delete downloaded model directory to free disk space."""
+    from services.model_manager import model_manager
+    res = model_manager.delete_model(model_id.strip())
+    return jsonify(res)
+
+
+@settings_bp.route("/api/models/embeddings/progress", methods=["GET"])
+def get_embedding_download_progress():
+    """Poll live download progress for all embedding models."""
+    from services.model_manager import model_manager
+    jobs = model_manager.get_all_jobs()
+    return jsonify({"success": True, "jobs": jobs})
+
+
+# ---------------------------------------------------------------------------
+# Multi-Provider Online AI API Key Management
+# ---------------------------------------------------------------------------
+
+
+def _get_provider_entry(provider: str) -> Dict[str, Any]:
+    """Return saved API key entry for a given provider."""
+    keys_map = settings_manager.get("api.keys") or {}
+    entry = dict(keys_map.get(provider) or {}) if isinstance(keys_map, dict) else {}
+    # Backward-compatible read of legacy api.geminiApiKey only if no per-provider entry exists
+    if provider == "gemini" and not entry.get("key"):
+        legacy = (settings_manager.get("api.geminiApiKey") or os.environ.get("GEMINI_API_KEY", "")).strip()
+        if legacy:
+            entry["key"] = legacy
+            entry.setdefault("verified", False)
+    return entry
+
+
+@settings_bp.route("/api/settings/api-key", methods=["GET"])
+def get_api_key_settings():
+    """Retrieve saved API key status for the active or requested provider."""
+    from services.gemini_clipper import LLM_PROVIDERS
+
+    active_provider = (settings_manager.get("api.provider") or "gemini").lower().strip()
+    provider = (request.args.get("provider") or active_provider).lower().strip()
+    if provider not in LLM_PROVIDERS:
+        provider = "gemini"
+
+    entry = _get_provider_entry(provider)
+    key = (entry.get("key") or "").strip()
+    verified = bool(entry.get("verified", False)) and bool(key)
+    masked = (key[:6] + "..." + key[-4:]) if len(key) > 10 else ("Configured" if key else "")
+    meta = LLM_PROVIDERS[provider]
+
+    return jsonify({
+        "success": True,
+        "has_key": bool(key),
+        "verified": verified,
+        "masked_key": masked,
+        "provider": provider,
+        "active_provider": active_provider,
+        "base_url": entry.get("base_url", meta.get("base_url", "")),
+        "model": entry.get("model", meta.get("default_model", "")),
+        "providers": {
+            k: {
+                "name": v["name"],
+                "default_model": v["default_model"],
+                "key_placeholder": v["key_placeholder"],
+                "docs_url": v["docs_url"],
+                "requires_base_url": k == "custom",
+            }
+            for k, v in LLM_PROVIDERS.items()
+        },
+    })
+
+
+@settings_bp.route("/api/settings/api-key", methods=["POST"])
+def save_api_key_settings():
+    """Save API key and provider config securely in settings."""
+    from services.gemini_clipper import LLM_PROVIDERS
+
+    data = request.get_json(silent=True) or {}
+    provider = (data.get("provider") or settings_manager.get("api.provider") or "gemini").lower().strip()
+    if provider not in LLM_PROVIDERS:
+        return jsonify({"success": False, "message": f"Unsupported provider: {provider}"}), 400
+
+    key = (data.get("api_key") or data.get("key") or "").strip()
+    base_url = (data.get("base_url") or "").strip()
+    model = (data.get("model") or "").strip()
+    verified = bool(data.get("verified", False))
+
+    if not key:
+        return jsonify({"success": False, "message": "API key cannot be empty"}), 400
+    if provider == "custom" and not base_url:
+        return jsonify({"success": False, "message": "Base URL is required for Custom OpenAI-Compatible Endpoint"}), 400
+
+    keys_map = dict(settings_manager.get("api.keys") or {})
+    prev_entry = keys_map.get(provider) or {}
+    # Preserve verified=True only if the exact same key was already verified or verified=True is passed
+    if not verified and prev_entry.get("key") == key and prev_entry.get("verified"):
+        verified = True
+
+    keys_map[provider] = {
+        "key": key,
+        "base_url": base_url,
+        "model": model,
+        "verified": verified,
+    }
+    api_update: Dict[str, Any] = {"provider": provider, "keys": keys_map}
+    if provider == "gemini":
+        api_update["geminiApiKey"] = key
+        os.environ["GEMINI_API_KEY"] = key
+
+    settings_manager.update_settings({"api": api_update})
+    logger.app(f"API key saved for provider: {provider} (verified={verified})")
+    return jsonify({
+        "success": True,
+        "provider": provider,
+        "verified": verified,
+        "message": f"{LLM_PROVIDERS[provider]['name']} API key saved successfully.",
+    })
+
+
+@settings_bp.route("/api/settings/api-key", methods=["DELETE"])
+def delete_api_key_settings():
+    """Remove saved API key for a provider."""
+    provider = (request.args.get("provider") or settings_manager.get("api.provider") or "gemini").lower().strip()
+    keys_map = dict(settings_manager.get("api.keys") or {})
+    keys_map.pop(provider, None)
+    api_update: Dict[str, Any] = {"keys": keys_map}
+    if provider == "gemini":
+        api_update["geminiApiKey"] = ""
+        os.environ.pop("GEMINI_API_KEY", None)
+    settings_manager.update_settings({"api": api_update})
+    return jsonify({"success": True, "message": f"API key cleared for {provider}."})
+
+
+@settings_bp.route("/api/settings/test-api", methods=["POST"])
+@settings_bp.route("/api/settings/test-gemini", methods=["POST"])
+def test_gemini_connection():
+    """Test connection to the selected online AI provider."""
+    from services.gemini_clipper import GeminiClipper, LLM_PROVIDERS
+
+    data = request.get_json(silent=True) or {}
+    provider = (data.get("provider") or settings_manager.get("api.provider") or "gemini").lower().strip()
+    if provider not in LLM_PROVIDERS:
+        return jsonify({"success": False, "message": f"Unsupported provider: {provider}"}), 400
+
+    entry = _get_provider_entry(provider)
+    key = (data.get("api_key") or data.get("key") or entry.get("key") or "").strip()
+    base_url = (data.get("base_url") or entry.get("base_url") or "").strip()
+    model = (data.get("model") or entry.get("model") or "").strip()
+
+    if not key:
+        return jsonify({"success": False, "message": "No API key provided or configured."}), 400
+
+    clipper = GeminiClipper(api_key=key, provider=provider, base_url=base_url, model=model)
+    res = clipper.test_connection(key)
+
+    # If test succeeded and matches saved key (or save_on_success), mark verified=True
+    if res.get("success") and entry.get("key") == key:
+        keys_map = dict(settings_manager.get("api.keys") or {})
+        keys_map[provider] = {
+            "key": key,
+            "base_url": base_url,
+            "model": model,
+            "verified": True,
+        }
+        settings_manager.update_settings({"api": {"provider": provider, "keys": keys_map}})
+
+    return jsonify(res)
+
+
 @settings_bp.route("/api/settings/dependencies", methods=["GET"])
 def get_dependencies():
     """Inspect and report real operational status of all system libraries across 8 categories."""
@@ -646,93 +854,6 @@ def get_available_models():
         "success": True,
         "available_models": available,
         "active_model": getattr(config, "WHISPER_MODEL", "base")
-    })
-
-
-@settings_bp.route("/api/settings/storage", methods=["GET"])
-def get_storage():
-    """Inspect real disk usage and directory sizes."""
-    usage = shutil.disk_usage(config.ROOT_DIR)
-    total_gb = round(usage.total / (1024**3), 2)
-    free_gb = round(usage.free / (1024**3), 2)
-    used_gb = round(usage.used / (1024**3), 2)
-    pct = round((usage.used / usage.total) * 100, 1)
-
-    folders_breakdown = {
-        "whisper_models": _get_folder_size(WHISPER_CACHE_DIR),
-        "subtitles_cache": _get_folder_size(config.SUBTITLE_DIR),
-        "transcript_cache": _get_folder_size(config.TRANSCRIPT_DIR),
-        "broll_cache": _get_folder_size(config.BROLL_CACHE_DIR),
-        "thumbnails": _get_folder_size(config.THUMBNAIL_DIR),
-        "temp_processing": _get_folder_size(config.OUTPUT_DIR / "temp"),
-        "final_exports": _get_folder_size(config.FINAL_DIR)
-    }
-
-    return jsonify({
-        "success": True,
-        "disk": {
-            "total_gb": total_gb,
-            "used_gb": used_gb,
-            "free_gb": free_gb,
-            "used_percent": pct,
-            "drive": str(config.ROOT_DIR.drive) if hasattr(config.ROOT_DIR, "drive") else "System"
-        },
-        "breakdown": folders_breakdown,
-        "paths": {
-            "root": str(config.ROOT_DIR),
-            "input": str(config.INPUT_DIR),
-            "output": str(config.OUTPUT_DIR),
-            "whisper": str(WHISPER_CACHE_DIR)
-        }
-    })
-
-
-@settings_bp.route("/api/settings/storage/clear-cache", methods=["POST"])
-def clear_cache():
-    """Safely remove temporary and intermediate cache files without touching user projects."""
-    cleared_count = 0
-    freed_bytes = 0
-
-    cache_targets = [
-        config.BROLL_CACHE_DIR,
-        config.OUTPUT_DIR / "temp",
-        config.DATA_DIR / "temp",
-        WHISPER_CACHE_DIR  # only .part files
-    ]
-
-    for target in cache_targets:
-        if not target.exists():
-            continue
-
-        if target == WHISPER_CACHE_DIR:
-            # Delete only unfinished .part downloads
-            for p in target.glob("*.part"):
-                try:
-                    freed_bytes += p.stat().st_size
-                    p.unlink()
-                    cleared_count += 1
-                except Exception:
-                    pass
-            continue
-
-        # In output temp and broll cache, delete non-project files
-        for p in target.rglob("*"):
-            if p.is_file():
-                try:
-                    freed_bytes += p.stat().st_size
-                    p.unlink()
-                    cleared_count += 1
-                except Exception:
-                    pass
-
-    freed_mb = round(freed_bytes / (1024 * 1024), 2)
-    logger.app(f"Cache cleared: {cleared_count} files removed, {freed_mb} MB freed.")
-
-    return jsonify({
-        "success": True,
-        "cleared_files": cleared_count,
-        "freed_mb": freed_mb,
-        "message": f"Successfully cleared {cleared_count} cached files ({freed_mb} MB freed)."
     })
 
 
@@ -1033,8 +1154,7 @@ def run_diagnostics():
             "status_code": "ok" if storage_ok else "warn",
             "passed": storage_ok,
             "details": f"{free_gb} GB Free on Drive {getattr(config.ROOT_DIR, 'drive', '')}. Read/Write verified in {config.DATA_DIR.name}.",
-            "recommendation": "Operational" if storage_ok else "Less than 2 GB disk space remaining; clear cache in Settings → Storage",
-            "link": "/settings?tab=storage"
+            "recommendation": "Operational" if storage_ok else "Less than 2 GB disk space remaining; free up disk space."
         })
     except Exception as e:
         results.append({

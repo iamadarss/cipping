@@ -414,20 +414,11 @@
                             <button class="settings-tab-btn" data-tab="dependencies">
                                 <svg data-lucide="layers" width="14" height="14"></svg> Dependencies
                             </button>
-                            <button class="settings-tab-btn" data-tab="downloads">
-                                <svg data-lucide="download" width="14" height="14"></svg> Downloads
-                            </button>
-                            <button class="settings-tab-btn" data-tab="storage">
-                                <svg data-lucide="hard-drive" width="14" height="14"></svg> Storage
-                            </button>
                             <button class="settings-tab-btn" data-tab="folders" data-tab-alt="impexp">
                                 <svg data-lucide="folder" width="14" height="14"></svg> Import & Export
                             </button>
                             <button class="settings-tab-btn" data-tab="performance">
                                 <svg data-lucide="zap" width="14" height="14"></svg> Performance
-                            </button>
-                            <button class="settings-tab-btn" data-tab="privacy">
-                                <svg data-lucide="shield-check" width="14" height="14"></svg> Privacy
                             </button>
                             <button class="settings-tab-btn" data-tab="diagnostics">
                                 <svg data-lucide="activity" width="14" height="14"></svg> Diagnostics
@@ -560,6 +551,33 @@
                         <div class="settings-grid" id="modelsGridContainer">
                             <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
                                 <span class="spinner"></span> Loading AI model catalog...
+                            </div>
+                        </div>
+
+                        <!-- SECTION: OFFLINE EMBEDDING MODELS -->
+                        <div class="card" style="margin-top: var(--space-6); margin-bottom: var(--space-4); border-top: 2px solid var(--primary);">
+                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                                <div>
+                                    <h3 class="card-title" style="display: flex; align-items: center; gap: 8px;">
+                                        <svg data-lucide="layers" width="18" height="18" style="color:var(--primary);"></svg>
+                                        Offline Clipping Models (Embeddings)
+                                        <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--primary); border: 1px solid rgba(16, 185, 129, 0.25); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">100% Local AI</span>
+                                    </h3>
+                                    <p style="font-size: 12.5px; color: var(--text-secondary); margin-top: 4px;">
+                                        Curated Sentence-Transformer models for offline semantic topic segmentation. Zero cloud latency or API cost.
+                                    </p>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="font-size: 12px; color: var(--text-muted);">Storage:</span>
+                                    <code id="embeddingStorageDir" style="font-size: 11px; background: var(--surface-0); padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border);">models/embeddings/</code>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Embedding Models Grid -->
+                        <div class="settings-grid" id="embeddingModelsGridContainer">
+                            <div style="grid-column: 1 / -1; text-align: center; padding: 30px; color: var(--text-muted);">
+                                <span class="spinner"></span> Loading offline embedding models...
                             </div>
                         </div>
                     </div>
@@ -761,97 +779,6 @@
                         </div>
                     </div>
 
-                    <!-- TAB 4: DOWNLOAD MANAGER -->
-                    <div class="tab-pane" id="pane-downloads">
-                        <div class="card">
-                            <h3 class="card-title" style="margin-bottom: var(--space-4);">
-                                <svg data-lucide="download" width="18" height="18" style="color:var(--primary);"></svg>
-                                Active & Historical Resource Downloads
-                            </h3>
-                            <div class="table-responsive">
-                                <table class="custom-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Resource / Model</th>
-                                            <th>Status</th>
-                                            <th>Progress</th>
-                                            <th>Downloaded</th>
-                                            <th>Speed</th>
-                                            <th style="text-align: right;">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="downloadsTableBody">
-                                        <tr>
-                                            <td colspan="6" style="text-align: center; padding: 24px; color: var(--text-muted);">
-                                                No active or recent background downloads.
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- TAB 5: STORAGE MANAGEMENT -->
-                    <div class="tab-pane" id="pane-storage">
-                        <div class="card">
-                            <h3 class="card-title" style="margin-bottom: var(--space-4);">
-                                <svg data-lucide="hard-drive" width="18" height="18" style="color:var(--primary);"></svg>
-                                Disk & Cache Allocation
-                            </h3>
-
-                            <!-- Disk Usage Meter -->
-                            <div style="background: var(--surface-0); padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: var(--space-5);">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                    <span style="font-size: 13px; font-weight: 700; color: var(--text-primary);">Storage Drive (<span id="storageDriveLabel">System</span>)</span>
-                                    <span style="font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono);" id="storageUsageStats">Calculating...</span>
-                                </div>
-                                <div class="storage-bar">
-                                    <div class="storage-bar-used" id="storageBarFill" style="width: 0%;"></div>
-                                </div>
-                            </div>
-
-                            <!-- Cache Breakdown Cards -->
-                            <div class="settings-grid" id="storageBreakdownGrid">
-                                <div class="card" style="background: var(--surface-0);">
-                                    <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Whisper AI Models</div>
-                                    <div style="font-size: 18px; font-weight: 800; color: var(--text-primary); margin: 4px 0;" id="szWhisperModels">--</div>
-                                    <div style="font-size: 11px; color: var(--text-secondary);" id="cntWhisperModels">0 models</div>
-                                </div>
-
-                                <div class="card" style="background: var(--surface-0);">
-                                    <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Subtitles Cache</div>
-                                    <div style="font-size: 18px; font-weight: 800; color: var(--text-primary); margin: 4px 0;" id="szSubtitles">--</div>
-                                    <div style="font-size: 11px; color: var(--text-secondary);" id="cntSubtitles">0 files</div>
-                                </div>
-
-                                <div class="card" style="background: var(--surface-0);">
-                                    <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Transcripts Cache</div>
-                                    <div style="font-size: 18px; font-weight: 800; color: var(--text-primary); margin: 4px 0;" id="szTranscripts">--</div>
-                                    <div style="font-size: 11px; color: var(--text-secondary);" id="cntTranscripts">0 files</div>
-                                </div>
-
-                                <div class="card" style="background: var(--surface-0);">
-                                    <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">B-Roll & Video Cache</div>
-                                    <div style="font-size: 18px; font-weight: 800; color: var(--text-primary); margin: 4px 0;" id="szBroll">--</div>
-                                    <div style="font-size: 11px; color: var(--text-secondary);" id="cntBroll">0 files</div>
-                                </div>
-                            </div>
-
-                            <!-- Clear Cache CTA -->
-                            <div style="margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-                                <div>
-                                    <div style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);">Temporary Processing Cache</div>
-                                    <div style="font-size: 12px; color: var(--text-secondary);">Removes temporary frames, b-roll cache, and partial downloads. Never deletes original videos or projects.</div>
-                                </div>
-                                <button id="clearCacheBtn" class="btn btn-secondary">
-                                    <svg data-lucide="trash-2" width="14" height="14" style="color:#EF4444;"></svg>
-                                    <span>Clear Temporary Cache</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- TAB 8: IMPORT & EXPORT FOLDERS -->
                     <div class="tab-pane" id="pane-impexp" data-alias="folders">
                         <div class="card">
@@ -967,51 +894,6 @@
                         </div>
                     </div>
 
-                    <!-- TAB 8: PRIVACY & SECURITY -->
-                    <div class="tab-pane" id="pane-privacy">
-                        <div class="card">
-                            <h3 class="card-title" style="margin-bottom: var(--space-4);">
-                                <svg data-lucide="shield-check" width="18" height="18" style="color:var(--primary);"></svg>
-                                100% Local & Private Processing
-                            </h3>
-                            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-md); padding: 16px; margin-bottom: var(--space-4);">
-                                <div style="display: flex; align-items: center; gap: 8px; color: var(--primary); font-weight: 700; font-size: 14px; margin-bottom: 6px;">
-                                    <svg data-lucide="lock" width="16" height="16"></svg>
-                                    <span>Zero Cloud Audio & Video Transmission</span>
-                                </div>
-                                <p style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.6; margin: 0;">
-                                    UpClip Studio runs Whisper AI, OpenCV computer vision, and FFmpeg transcoding exclusively on your local workstation. Your raw footage, speech audio, and rendered clips never leave your computer.
-                                </p>
-                            </div>
-
-                            <div style="display: flex; flex-direction: column; gap: var(--space-3);">
-                                <div class="diag-item">
-                                    <div>
-                                        <strong style="color:var(--text-primary); font-size: 13px;">Speech Transcription</strong>
-                                        <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Executed locally via PyTorch Whisper model binaries (.pt) stored in your home cache.</p>
-                                    </div>
-                                    <span class="badge-active">100% Local</span>
-                                </div>
-
-                                <div class="diag-item">
-                                    <div>
-                                        <strong style="color:var(--text-primary); font-size: 13px;">Face Tracking & Scene Splitting</strong>
-                                        <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Executed locally using OpenCV Haar/DNN and frame luminance analysis.</p>
-                                    </div>
-                                    <span class="badge-active">100% Local</span>
-                                </div>
-
-                                <div class="diag-item">
-                                    <div>
-                                        <strong style="color:var(--text-primary); font-size: 13px;">Telemetry & Analytics</strong>
-                                        <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">No tracking cookies, external analytics beacons, or third-party user identifiers are collected.</p>
-                                    </div>
-                                    <span class="badge-active">Disabled</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- TAB 11: SYSTEM DIAGNOSTICS -->
                     <div class="tab-pane" id="pane-diagnostics">
                         <div class="card">
@@ -1049,56 +931,75 @@
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4);">
                                 <h3 class="card-title" style="display: flex; align-items: center; gap: 8px;">
                                     <svg data-lucide="key" width="18" height="18" style="color:var(--primary);"></svg>
-                                    <span>External Cloud API Settings</span>
-                                    <span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.25); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">Available Soon</span>
+                                    <span>Online AI Provider &amp; API Key Settings</span>
+                                    <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--primary); border: 1px solid rgba(16, 185, 129, 0.25); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">Live API</span>
                                 </h3>
                             </div>
-                            <div style="background: rgba(148, 163, 184, 0.06); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: var(--radius-md); padding: 16px; margin-bottom: var(--space-5);">
+                            <div style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: var(--radius-md); padding: 16px; margin-bottom: var(--space-5);">
                                 <div style="display: flex; align-items: center; gap: 8px; color: var(--text-primary); font-weight: 700; font-size: 13.5px; margin-bottom: 6px;">
-                                    <svg data-lucide="info" width="16" height="16" style="color:var(--text-muted);"></svg>
-                                    <span>Local Execution Standby</span>
+                                    <svg data-lucide="sparkles" width="16" height="16" style="color:var(--primary);"></svg>
+                                    <span>Online AI Clipping Engine</span>
                                 </div>
                                 <p style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.6; margin: 0;">
-                                    UpClip Studio currently runs 100% locally on your workstation using your CPU and GPU. External cloud AI APIs (OpenAI Whisper API, ElevenLabs TTS, Anthropic Claude) will be introduced in an upcoming release as optional cloud fallback providers.
+                                    Configure your preferred LLM provider API key to enable Online AI Clipping. Only timestamped text transcripts are sent—your raw video files are never uploaded.
                                 </p>
                             </div>
 
-                            <div class="settings-grid" style="opacity: 0.55; pointer-events: none;">
+                            <div class="settings-grid">
                                 <div class="form-row">
                                     <label for="cfgApiProvider">API Provider</label>
-                                    <select id="cfgApiProvider" class="form-select" disabled>
-                                        <option value="none" selected>Local Workstation (No API Key Required)</option>
-                                        <option value="openai">OpenAI (Whisper Cloud / GPT-4o)</option>
-                                        <option value="elevenlabs">ElevenLabs (Hyper-Realistic Speech)</option>
-                                        <option value="anthropic">Anthropic Claude (Video Cut Analysis)</option>
-                                        <option value="deepseek">DeepSeek AI</option>
+                                    <select id="cfgApiProvider" class="form-select">
+                                        <option value="gemini">Google AI Studio (Gemini)</option>
+                                        <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
+                                        <option value="anthropic">Anthropic Claude</option>
+                                        <option value="groq">Groq</option>
+                                        <option value="openrouter">OpenRouter</option>
+                                        <option value="deepseek">DeepSeek</option>
+                                        <option value="mistral">Mistral AI</option>
+                                        <option value="together">Together AI</option>
+                                        <option value="custom">Custom OpenAI-Compatible Endpoint</option>
                                     </select>
-                                    <span class="form-hint">Target cloud provider for offloading heavy workloads.</span>
+                                    <span class="form-hint">Select the LLM provider for online transcript viral clipping.</span>
                                 </div>
 
                                 <div class="form-row">
-                                    <label for="cfgApiKey">API Secret Key</label>
-                                    <input type="password" id="cfgApiKey" class="form-input" value="••••••••••••••••••••••••" disabled />
-                                    <span class="form-hint">Bearer authentication token for selected provider.</span>
+                                    <label for="cfgApiKey" id="cfgApiKeyLabel">API Key</label>
+                                    <input type="password" id="cfgApiKey" class="form-input" placeholder="AIzaSy..." />
+                                    <span class="form-hint" id="cfgApiKeyHint">Enter your provider API key, click Test Connection, then Save API Key.</span>
+                                </div>
+
+                                <div class="form-row" id="cfgApiBaseUrlRow" style="display:none;">
+                                    <label for="cfgApiBaseUrl">Custom Base URL</label>
+                                    <input type="text" id="cfgApiBaseUrl" class="form-input" placeholder="https://api.example.com/v1" />
+                                    <span class="form-hint">OpenAI-compatible base URL (e.g. http://localhost:11434/v1).</span>
+                                </div>
+
+                                <div class="form-row">
+                                    <label for="cfgApiModel">Model Override (Optional)</label>
+                                    <input type="text" id="cfgApiModel" class="form-input" placeholder="gemini-2.5-flash" />
+                                    <span class="form-hint">Leave blank to use the provider's recommended default model.</span>
                                 </div>
 
                                 <div class="form-row">
                                     <label>Connection Status</label>
                                     <div style="display: flex; align-items: center; gap: 8px; height: 38px;">
-                                        <span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.25); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px;">
-                                            Standby / Not Configured
+                                        <span class="badge" id="apiConnectionStatusBadge" style="background: rgba(148, 163, 184, 0.15); color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.25); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px;">
+                                            Not Configured
                                         </span>
                                     </div>
-                                    <span class="form-hint">Real-time health check of cloud endpoint credentials.</span>
+                                    <span class="form-hint" id="apiConnectionMessage">Enter an API key and test connection before saving.</span>
                                 </div>
 
                                 <div class="form-row" style="display: flex; flex-direction: column; justify-content: flex-end;">
-                                    <div style="display: flex; gap: 8px;">
-                                        <button class="btn btn-secondary btn-sm" disabled style="cursor: not-allowed;">
+                                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                        <button class="btn btn-secondary btn-sm" id="btnTestGeminiApi">
                                             <svg data-lucide="radio" width="14" height="14"></svg> Test Connection
                                         </button>
-                                        <button class="btn btn-primary btn-sm" disabled style="cursor: not-allowed;">
-                                            <svg data-lucide="save" width="14" height="14"></svg> Save API Config
+                                        <button class="btn btn-primary btn-sm" id="btnSaveGeminiApi">
+                                            <svg data-lucide="save" width="14" height="14"></svg> Save API Key
+                                        </button>
+                                        <button class="btn btn-ghost btn-sm" id="btnClearApiKey" style="color:#EF4444; display:none;">
+                                            Clear Key
                                         </button>
                                     </div>
                                 </div>
@@ -1130,6 +1031,24 @@
             lucide.createIcons();
 
             // -------------------------------------------------------------
+            // Sidebar Collapse / Expand Toggle
+            // -------------------------------------------------------------
+            const sidebar = document.getElementById("appSidebar");
+            const sidebarToggle = document.getElementById("sidebarToggle");
+            if (sidebar && sidebarToggle) {
+                const isCollapsed = localStorage.getItem("upclip_sidebar_collapsed") === "true" || localStorage.getItem("flip_sidebar_collapsed") === "1";
+                sidebar.classList.toggle("collapsed", isCollapsed);
+                document.documentElement.classList.toggle("sidebar-collapsed", isCollapsed);
+                sidebarToggle.addEventListener("click", () => {
+                    sidebar.classList.toggle("collapsed");
+                    const collapsed = sidebar.classList.contains("collapsed");
+                    localStorage.setItem("upclip_sidebar_collapsed", collapsed ? "true" : "false");
+                    localStorage.setItem("flip_sidebar_collapsed", collapsed ? "1" : "0");
+                    document.documentElement.classList.toggle("sidebar-collapsed", collapsed);
+                });
+            }
+
+            // -------------------------------------------------------------
             // Tab Switching Logic
             // -------------------------------------------------------------
             const tabButtons = document.querySelectorAll(".settings-tab-btn");
@@ -1154,11 +1073,11 @@
                 window.location.hash = tabId;
 
                 // Load tab data on demand
-                if (tabId === "models") loadModels();
+                if (tabId === "models") { loadModels(); loadEmbeddingModels(); }
                 else if (tabId === "dependencies") loadDependencies();
-                else if (tabId === "storage") loadStorage();
                 else if (tabId === "performance") loadPerformance();
                 else if (tabId === "diagnostics") runDiagnostics();
+                else if (tabId === "api") loadApiSettings();
             }
 
             tabButtons.forEach(btn => {
@@ -1170,6 +1089,7 @@
             const initialTab = tabParam || window.location.hash.replace("#", "") || "general";
             switchTab(initialTab);
             loadInitialSettings();
+            loadApiSettings();
 
             // -------------------------------------------------------------
             // Load Initial Preferences
@@ -1362,6 +1282,174 @@
                             }
                         }
                     );
+                });
+            }
+
+            // -------------------------------------------------------------
+            // Multi-Provider Online AI API Manager
+            // -------------------------------------------------------------
+            let lastTestedKey = "";
+            let lastTestedProvider = "";
+            let lastTestSuccess = false;
+
+            function setApiBadge(state, text, message) {
+                const badge = document.getElementById("apiConnectionStatusBadge");
+                const msg = document.getElementById("apiConnectionMessage");
+                if (badge) {
+                    if (state === "ok") {
+                        badge.style.background = "rgba(16, 185, 129, 0.15)";
+                        badge.style.color = "var(--primary)";
+                        badge.style.borderColor = "rgba(16, 185, 129, 0.3)";
+                    } else if (state === "warn") {
+                        badge.style.background = "rgba(245, 158, 11, 0.15)";
+                        badge.style.color = "#F59E0B";
+                        badge.style.borderColor = "rgba(245, 158, 11, 0.3)";
+                    } else {
+                        badge.style.background = "rgba(239, 68, 68, 0.15)";
+                        badge.style.color = "#EF4444";
+                        badge.style.borderColor = "rgba(239, 68, 68, 0.3)";
+                    }
+                    badge.textContent = text;
+                }
+                if (msg && message !== undefined) msg.textContent = message;
+            }
+
+            async function loadApiSettings(selectedProvider) {
+                try {
+                    const provSel = document.getElementById("cfgApiProvider");
+                    const qs = selectedProvider ? `?provider=${encodeURIComponent(selectedProvider)}` : "";
+                    const res = await fetch(`/api/settings/api-key${qs}`);
+                    const data = await res.json();
+                    const prov = data.provider || "gemini";
+                    if (provSel && !selectedProvider) provSel.value = prov;
+
+                    const pMeta = (data.providers && data.providers[prov]) || {};
+                    const keyInput = document.getElementById("cfgApiKey");
+                    const baseRow = document.getElementById("cfgApiBaseUrlRow");
+                    const baseInput = document.getElementById("cfgApiBaseUrl");
+                    const modelInput = document.getElementById("cfgApiModel");
+                    const clearBtn = document.getElementById("btnClearApiKey");
+
+                    if (baseRow) baseRow.style.display = prov === "custom" ? "flex" : "none";
+                    if (baseInput) baseInput.value = data.base_url || "";
+                    if (modelInput) {
+                        modelInput.placeholder = pMeta.default_model || "default";
+                        modelInput.value = (data.model && data.model !== pMeta.default_model) ? data.model : "";
+                    }
+                    if (keyInput) {
+                        keyInput.value = "";
+                        keyInput.placeholder = data.has_key ? data.masked_key : (pMeta.key_placeholder || "Enter API key...");
+                    }
+                    if (clearBtn) clearBtn.style.display = data.has_key ? "inline-flex" : "none";
+
+                    if (data.has_key && data.verified) {
+                        setApiBadge("ok", `Configured (${data.masked_key})`, `${pMeta.name || prov} API key verified and ready for online clipping.`);
+                    } else if (data.has_key) {
+                        setApiBadge("warn", `Saved — Not Verified (${data.masked_key})`, "Click Test Connection to verify this saved key.");
+                    } else {
+                        setApiBadge("err", "Not Configured", "Enter your API key and click Test Connection, then Save API Key.");
+                    }
+                } catch (e) {
+                    console.error("Failed to load API key settings:", e);
+                }
+            }
+
+            const providerSelect = document.getElementById("cfgApiProvider");
+            if (providerSelect) {
+                providerSelect.addEventListener("change", () => {
+                    lastTestSuccess = false;
+                    loadApiSettings(providerSelect.value);
+                });
+            }
+
+            const testGeminiBtn = document.getElementById("btnTestGeminiApi");
+            if (testGeminiBtn) {
+                testGeminiBtn.addEventListener("click", async () => {
+                    const provider = document.getElementById("cfgApiProvider")?.value || "gemini";
+                    const key = (document.getElementById("cfgApiKey")?.value || "").trim();
+                    const base_url = (document.getElementById("cfgApiBaseUrl")?.value || "").trim();
+                    const model = (document.getElementById("cfgApiModel")?.value || "").trim();
+
+                    testGeminiBtn.disabled = true;
+                    testGeminiBtn.innerHTML = `<span class="spinner"></span> Testing...`;
+                    try {
+                        const res = await fetch("/api/settings/test-api", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ provider, api_key: key, base_url, model })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            lastTestedKey = key;
+                            lastTestedProvider = provider;
+                            lastTestSuccess = true;
+                            setApiBadge("ok", `Connected (${data.model || provider})`, data.message || "Connection verified successfully!");
+                            if (window.UpClipToast) window.UpClipToast.show(data.message || "API connection verified!", "success");
+                        } else {
+                            lastTestSuccess = false;
+                            setApiBadge("err", "Connection Failed", data.error || data.message || "Connection failed");
+                            if (window.UpClipToast) window.UpClipToast.show("API Test Failed: " + (data.error || data.message), "error");
+                        }
+                    } catch (err) {
+                        alert("Error testing API connection: " + err.message);
+                    } finally {
+                        testGeminiBtn.disabled = false;
+                        testGeminiBtn.innerHTML = `<svg data-lucide="radio" width="14" height="14"></svg> Test Connection`;
+                        if (window.lucide && typeof lucide.createIcons === "function") lucide.createIcons();
+                    }
+                });
+            }
+
+            const saveGeminiBtn = document.getElementById("btnSaveGeminiApi");
+            if (saveGeminiBtn) {
+                saveGeminiBtn.addEventListener("click", async () => {
+                    const provider = document.getElementById("cfgApiProvider")?.value || "gemini";
+                    const key = (document.getElementById("cfgApiKey")?.value || "").trim();
+                    const base_url = (document.getElementById("cfgApiBaseUrl")?.value || "").trim();
+                    const model = (document.getElementById("cfgApiModel")?.value || "").trim();
+
+                    if (!key) {
+                        alert("Please enter a valid API key.");
+                        return;
+                    }
+                    if (provider === "custom" && !base_url) {
+                        alert("Please enter a Custom Base URL.");
+                        return;
+                    }
+                    saveGeminiBtn.disabled = true;
+                    saveGeminiBtn.innerHTML = `<span class="spinner"></span> Saving...`;
+                    try {
+                        const isVerified = lastTestSuccess && lastTestedKey === key && lastTestedProvider === provider;
+                        const res = await fetch("/api/settings/api-key", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ provider, api_key: key, base_url, model, verified: isVerified })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            if (window.UpClipToast) window.UpClipToast.show(data.message || "API key saved!", "success");
+                            loadApiSettings(provider);
+                        } else {
+                            alert("Failed to save: " + (data.message || "Unknown error"));
+                        }
+                    } catch (e) {
+                        alert("Error saving API key: " + e.message);
+                    } finally {
+                        saveGeminiBtn.disabled = false;
+                        saveGeminiBtn.innerHTML = `<svg data-lucide="save" width="14" height="14"></svg> Save API Key`;
+                        if (window.lucide && typeof lucide.createIcons === "function") lucide.createIcons();
+                    }
+                });
+            }
+
+            const clearApiBtn = document.getElementById("btnClearApiKey");
+            if (clearApiBtn) {
+                clearApiBtn.addEventListener("click", async () => {
+                    const provider = document.getElementById("cfgApiProvider")?.value || "gemini";
+                    await fetch(`/api/settings/api-key?provider=${encodeURIComponent(provider)}`, { method: "DELETE" });
+                    lastTestSuccess = false;
+                    loadApiSettings(provider);
+                    if (window.UpClipToast) window.UpClipToast.show("API key removed.", "info");
                 });
             }
 
@@ -1575,6 +1663,198 @@
                 } else if (pollTimer) {
                     clearInterval(pollTimer);
                     pollTimer = null;
+                }
+            }
+
+            // -------------------------------------------------------------
+            // Offline Embedding Models Manager (Sentence-Transformers)
+            // -------------------------------------------------------------
+            let embPollTimer = null;
+
+            async function loadEmbeddingModels() {
+                try {
+                    const res = await fetch("/api/models/embeddings");
+                    const data = await res.json();
+                    if (data.success) {
+                        renderEmbeddingModels(data.models, data.active_model_id);
+                        if (data.storage_dir && document.getElementById("embeddingStorageDir")) {
+                            document.getElementById("embeddingStorageDir").textContent = data.storage_dir;
+                        }
+                    }
+                } catch (e) {
+                    console.error("Failed to load embedding models:", e);
+                }
+            }
+
+            function renderEmbeddingModels(models, activeModelId) {
+                const container = document.getElementById("embeddingModelsGridContainer");
+                if (!container) return;
+                container.innerHTML = "";
+
+                let hasActiveDownload = false;
+
+                models.forEach(m => {
+                    const card = document.createElement("div");
+                    card.className = `model-card ${m.is_active ? "is-active" : ""}`;
+
+                    let badgeHtml = "";
+                    if (m.is_active) {
+                        badgeHtml = `<span class="badge-active">Active Offline Model</span>`;
+                    } else if (m.status === "installed") {
+                        badgeHtml = `<span class="badge-installed">Downloaded</span>`;
+                    } else if (m.status === "downloading") {
+                        badgeHtml = `<span class="badge-active" style="background:#F59E0B; color:#000;">Downloading...</span>`;
+                        hasActiveDownload = true;
+                    } else {
+                        badgeHtml = `<span class="badge-available">Available</span>`;
+                    }
+
+                    let downloadProgressHtml = "";
+                    if (m.status === "downloading" && m.download_job) {
+                        const job = m.download_job;
+                        downloadProgressHtml = `
+                            <div style="margin-top: 8px;">
+                                <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary);">
+                                    <span>${job.progress_pct}% (${(job.downloaded_bytes / (1024*1024)).toFixed(1)} MB / ${(job.total_bytes / (1024*1024)).toFixed(1)} MB)</span>
+                                    <span>${job.speed_mbps || 0} MB/s</span>
+                                </div>
+                                <div class="progress-bar-wrap">
+                                    <div class="progress-bar-fill" style="width: ${job.progress_pct}%;"></div>
+                                </div>
+                            </div>
+                        `;
+                    } else if (m.download_job && m.download_job.status === "error") {
+                        downloadProgressHtml = `
+                            <div style="margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(239,68,68,0.12); color: #EF4444; font-size: 11px;">
+                                Download error: ${m.download_job.error || "Unknown error"}
+                            </div>
+                        `;
+                    }
+
+                    let actionsHtml = "";
+                    if (m.status === "downloading") {
+                        actionsHtml = `
+                            <div style="display:flex; align-items:center; justify-content:center; padding: 6px; font-size:12px; color:#F59E0B; gap:6px;">
+                                <span class="spinner" style="width:14px; height:14px;"></span> Downloading Model Weights...
+                            </div>
+                        `;
+                    } else if (m.status === "installed") {
+                        actionsHtml = `
+                            <div style="display:flex; gap:8px; width:100%; justify-content:space-between;">
+                                <button class="btn btn-sm ${m.is_active ? "btn-secondary" : "btn-primary"} btn-set-active-emb" data-model="${m.id}" ${m.is_active ? "disabled" : ""}>
+                                    ${m.is_active ? "Active Model" : "Set Active"}
+                                </button>
+                                <button class="btn btn-secondary btn-sm btn-delete-emb" data-model="${m.id}" style="color:#EF4444;" title="Delete model to free disk space">
+                                    <svg data-lucide="trash-2" width="14" height="14"></svg>
+                                </button>
+                            </div>
+                        `;
+                    } else {
+                        actionsHtml = `
+                            <button class="btn btn-primary btn-sm btn-start-download-emb" data-model="${m.id}" data-size="${m.size_str}">
+                                <svg data-lucide="download" width="14" height="14"></svg> Download (${m.size_str})
+                            </button>
+                        `;
+                    }
+
+                    card.innerHTML = `
+                        <div class="model-card-header">
+                            <div>
+                                <div class="model-title">${m.name}</div>
+                                <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">${m.recommended_for}</div>
+                            </div>
+                            ${badgeHtml}
+                        </div>
+
+                        <div class="model-meta-grid">
+                            <div class="model-meta-item">
+                                <span class="model-meta-label">Accuracy</span>
+                                <span class="model-meta-val">${m.accuracy}</span>
+                            </div>
+                            <div class="model-meta-item">
+                                <span class="model-meta-label">Size</span>
+                                <span class="model-meta-val">${m.size_str}</span>
+                            </div>
+                            <div class="model-meta-item">
+                                <span class="model-meta-label">Speed</span>
+                                <span class="model-meta-val">${m.speed}</span>
+                            </div>
+                            <div class="model-meta-item">
+                                <span class="model-meta-label">Languages</span>
+                                <span class="model-meta-val">${m.languages.split(" ")[0]}</span>
+                            </div>
+                        </div>
+
+                        ${downloadProgressHtml}
+                        <div style="margin-top:auto; padding-top:4px;">
+                            ${actionsHtml}
+                        </div>
+                    `;
+
+                    container.appendChild(card);
+                });
+
+                container.querySelectorAll(".btn-set-active-emb").forEach(b => {
+                    b.addEventListener("click", async () => {
+                        const mid = b.dataset.model;
+                        const res = await fetch("/api/models/embeddings/set-active", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ model_id: mid })
+                        });
+                        const resData = await res.json();
+                        if (resData.success) {
+                            if (window.UpClipToast) window.UpClipToast.show(`Active offline model set to ${mid}`, 'success');
+                            loadEmbeddingModels();
+                        } else alert(resData.message);
+                    });
+                });
+
+                container.querySelectorAll(".btn-start-download-emb").forEach(b => {
+                    b.addEventListener("click", () => {
+                        const mid = b.dataset.model;
+                        fetch("/api/models/embeddings/download", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ model_id: mid })
+                        }).then(() => {
+                            if (window.UpClipToast) window.UpClipToast.show(`Download started for ${mid}`, 'info');
+                            loadEmbeddingModels();
+                        });
+                    });
+                });
+
+                container.querySelectorAll(".btn-delete-emb").forEach(b => {
+                    b.addEventListener("click", () => {
+                        const mid = b.dataset.model;
+                        showConfirmModal(
+                            "Delete Embedding Model",
+                            `Are you sure you want to delete '${mid}' from disk to free storage space?`,
+                            async () => {
+                                const res = await fetch(`/api/models/embeddings/${encodeURIComponent(mid)}`, {
+                                    method: "DELETE"
+                                });
+                                const rData = await res.json();
+                                if (rData.success) {
+                                    if (window.UpClipToast) window.UpClipToast.show(`Model ${mid} deleted`, 'success');
+                                    loadEmbeddingModels();
+                                } else alert(rData.message);
+                            }
+                        );
+                    });
+                });
+
+                if (window.lucide && typeof lucide.createIcons === "function") {
+                    lucide.createIcons({ root: container });
+                }
+
+                if (hasActiveDownload) {
+                    if (!embPollTimer) {
+                        embPollTimer = setInterval(loadEmbeddingModels, 1500);
+                    }
+                } else if (embPollTimer) {
+                    clearInterval(embPollTimer);
+                    embPollTimer = null;
                 }
             }
 
@@ -1866,55 +2146,6 @@
             }
 
             document.getElementById("refreshDepsBtn").addEventListener("click", loadDependencies);
-
-            // -------------------------------------------------------------
-            // Storage Management
-            // -------------------------------------------------------------
-            async function loadStorage() {
-                try {
-                    const res = await fetch("/api/settings/storage");
-                    const data = await res.json();
-                    if (data.success) {
-                        const d = data.disk;
-                        document.getElementById("storageDriveLabel").textContent = d.drive;
-                        document.getElementById("storageUsageStats").textContent = `${d.used_gb} GB used of ${d.total_gb} GB (${d.free_gb} GB free)`;
-                        document.getElementById("storageBarFill").style.width = `${d.used_percent}%`;
-
-                        const b = data.breakdown;
-                        if (b.whisper_models) {
-                            document.getElementById("szWhisperModels").textContent = b.whisper_models.formatted;
-                            document.getElementById("cntWhisperModels").textContent = `${b.whisper_models.file_count} cached models`;
-                        }
-                        if (b.subtitles_cache) {
-                            document.getElementById("szSubtitles").textContent = b.subtitles_cache.formatted;
-                            document.getElementById("cntSubtitles").textContent = `${b.subtitles_cache.file_count} files`;
-                        }
-                        if (b.transcript_cache) {
-                            document.getElementById("szTranscripts").textContent = b.transcript_cache.formatted;
-                            document.getElementById("cntTranscripts").textContent = `${b.transcript_cache.file_count} files`;
-                        }
-                        if (b.broll_cache) {
-                            document.getElementById("szBroll").textContent = b.broll_cache.formatted;
-                            document.getElementById("cntBroll").textContent = `${b.broll_cache.file_count} files`;
-                        }
-                    }
-                } catch (e) {
-                    console.error("Storage loading error:", e);
-                }
-            }
-
-            document.getElementById("clearCacheBtn").addEventListener("click", () => {
-                showConfirmModal(
-                    "Clear Temporary Cache",
-                    "This will remove temporary frames, b-roll cache, and partial downloads. Your original videos, projects, and subtitle files will remain completely safe.",
-                    async () => {
-                        const res = await fetch("/api/settings/storage/clear-cache", { method: "POST" });
-                        const data = await res.json();
-                        alert(data.message);
-                        loadStorage();
-                    }
-                );
-            });
 
             // -------------------------------------------------------------
             // Folder Actions

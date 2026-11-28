@@ -384,32 +384,20 @@ def analyze_video_project():
         })
 
     # Run AI engines
-    from ai.scene_detector import SceneDetector
-    from ai.silence_detector import SilenceDetector
     from ai.highlight_engine import HighlightEngine
     from ai.smart_reframe import SmartReframer
     from ai.ai_advisor import AIAdvisor
 
-    scene_detector = SceneDetector()
-    scenes = scene_detector.detect_scenes(video_path)
-
-    silence_detector = SilenceDetector()
-    silence_res = silence_detector.detect_silence(video_path)
-
     highlight_engine = HighlightEngine()
-    highlights = highlight_engine.detect_highlights(video_path, scenes=scenes)
+    highlights = highlight_engine.detect_highlights(video_path, scenes=[])
 
     smart_reframer = SmartReframer()
     reframe_res = smart_reframer.compute_reframe(video_path, mode="smart", target_aspect="9:16")
 
     advisor = AIAdvisor()
-    suggestions = advisor.analyze_project(project_data, silences=silence_res.get("silences"), highlights=highlights)
+    suggestions = advisor.analyze_project(project_data, silences=[], highlights=highlights)
 
     result = {
-        "scenes": scenes,
-        "silences": silence_res.get("silences", []),
-        "keep_segments": silence_res.get("keep_segments", []),
-        "total_silence": silence_res.get("total_silence", 0),
         "highlights": highlights,
         "reframe": reframe_res,
         "suggestions": suggestions
@@ -421,33 +409,6 @@ def analyze_video_project():
         "success": True,
         "cached": False,
         **result
-    })
-
-
-@editor_bp.route("/api/editor/ai/detect-silence", methods=["POST"])
-def detect_silence_endpoint():
-    """Detect dead air and pauses with customizable noise threshold and duration."""
-    data = request.get_json(silent=True) or {}
-    filename = data.get("filename")
-    noise_db = data.get("noiseDb", -30)
-    min_duration = data.get("minDuration", 0.5)
-
-    if not filename:
-        return jsonify({"success": False, "error": "No filename provided"}), 400
-
-    video_path = config.INPUT_DIR / filename
-    if not video_path.exists():
-        video_path = config.CLIPS_DIR / filename
-    if not video_path.exists():
-        return jsonify({"success": False, "error": "Media file not found"}), 404
-
-    from ai.silence_detector import SilenceDetector
-    detector = SilenceDetector()
-    res = detector.detect_silence(video_path, noise_db=noise_db, min_duration=min_duration)
-
-    return jsonify({
-        "success": True,
-        **res
     })
 
 

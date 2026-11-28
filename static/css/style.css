@@ -9666,9 +9666,9 @@ input[type="checkbox"]:checked::after {
     gap: var(--space-4);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 960px) {
     .home-workspaces-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, 1fr);
     }
 }
 

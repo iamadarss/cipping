@@ -1,5 +1,7 @@
 """Process route - runs the full AI pipeline with live status tracking."""
 
+import json
+import os
 import threading
 import time
 import logging
@@ -10,8 +12,6 @@ from flask import Blueprint, request, jsonify, current_app
 
 from utils.ffmpeg_utils import check_ffmpeg
 from utils.video_utils import VideoLoader
-from utils.scene_detector import SceneDetector
-from utils.scene_merger import SceneMerger
 from utils.clip_generator import ClipGenerator
 
 from ai.whisper_engine import WhisperEngine
@@ -194,22 +194,15 @@ def run_pipeline_job(job, app=None):
         if use_uploaded_subtitles:
             uploaded_sub_filename = settings.get("uploaded_subtitle_file") or settings.get("uploaded_transcript_file")
 
-        scene_detection_enabled = settings.get("scene_detection_enabled", True)
-        scene_threshold = float(settings.get("scene_threshold", getattr(config, "SCENE_THRESHOLD", 27.0)))
-        scene_merger_enabled = settings.get("scene_merger_enabled", True)
         min_clip_dur = float(settings.get("min_clip_duration") or getattr(config, "MIN_CLIP_DURATION", 60.0))
         max_clip_dur = float(settings.get("max_clip_duration") or getattr(config, "MAX_CLIP_DURATION", 120.0))
 
         smart_reframe_enabled = settings.get("smart_reframe_enabled", True)
         reframe_mode = settings.get("reframe_mode", "smart")
-        silence_trimming_enabled = settings.get("silence_trimming_enabled", True)
-        silence_threshold_db = float(settings.get("silence_threshold_db", -30.0))
 
         audio_energy_enabled = settings.get("audio_energy_enabled", True)
         motion_detection_enabled = settings.get("motion_detection_enabled", True)
         emotion_detection_enabled = settings.get("emotion_detection_enabled", True)
-        viral_ranking_enabled = settings.get("viral_ranking_enabled", True)
-        min_viral_score = float(settings.get("min_viral_score", 50.0))
         keyword_extraction_enabled = settings.get("keyword_extraction_enabled", True)
         audio_normalization_enabled = settings.get("audio_normalization_enabled", True)
 
@@ -336,13 +329,8 @@ def run_pipeline_job(job, app=None):
         caption_template = settings.get("caption_template")
         hook_title_enabled = settings.get("hook_title_enabled", True)
         contextual_emoji_enabled = settings.get("contextual_emoji_enabled", True)
-        broll_enabled = settings.get("broll_enabled", True)
 
         caption_opts["emoji"] = bool(contextual_emoji_enabled)
-        if broll_enabled:
-            job.add_log("B-Roll Cutaways: Enabled (speech cue alignment active)")
-        else:
-            job.add_log("B-Roll Cutaways: Disabled by user settings")
 
         # 1. FFmpeg check
         job.set_step(1, "Checking FFmpeg")
@@ -375,7 +363,7 @@ def run_pipeline_job(job, app=None):
         # Priority 1: User uploaded custom subtitle / transcript file
         if uploaded_sub_filename:
             job.add_log(f"Loading user-uploaded subtitle: {uploaded_sub_filename}")
-            from ai.transcript import TranscriptManager
+            from services.transcript_parser import TranscriptParser
             sub_path = config.SUBTITLE_DIR / uploaded_sub_filename
             if not sub_path.exists():
                 sub_path = config.TRANSCRIPT_DIR / uploaded_sub_filename
@@ -384,9 +372,7 @@ def run_pipeline_job(job, app=None):
 
             if sub_path.exists():
                 try:
-                    manager = TranscriptManager()
-                    manager.load(sub_path)
-                    transcript = manager.segments
+                    transcript = TranscriptParser.parse(sub_path)
                     job.add_log(f"Custom subtitles: loaded {len(transcript)} segments from '{sub_path.name}'. (Whisper bypassed)")
                 except Exception as sub_err:
                     job.add_log(f"Failed to parse uploaded subtitle '{uploaded_sub_filename}': {sub_err}")
@@ -395,15 +381,14 @@ def run_pipeline_job(job, app=None):
 
         # Priority 1.5: Co-located subtitle (.srt / .vtt / .json) next to video if custom subtitles requested
         if not transcript and use_uploaded_subtitles:
+            from services.transcript_parser import TranscriptParser
             for ext in (".srt", ".vtt", ".json"):
                 cand = video.parent / f"{stem}{ext}"
                 if cand.exists() and cand.stat().st_mtime >= video.stat().st_mtime:
                     try:
-                        from ai.transcript import TranscriptManager
-                        manager = TranscriptManager()
-                        manager.load(cand)
-                        if manager.segments:
-                            transcript = manager.segments
+                        cand_segs = TranscriptParser.parse(cand)
+                        if cand_segs:
+                            transcript = cand_segs
                             job.add_log(f"Auto-detected co-located subtitle: loaded {len(transcript)} segments from '{cand.name}'. (Whisper bypassed)")
                             break
                     except Exception as auto_sub_err:
@@ -487,67 +472,22 @@ def run_pipeline_job(job, app=None):
         from ai.transcript import TranscriptManager
         transcript_mgr = TranscriptManager(subtitle_transcript or transcript or [])
 
-        # 4. Scene detection (Toggleable)
-        job.set_step(4, "Detecting scenes")
+        # 4. Prepare base timeline segments (AI clipping handles actual cut decisions)
+        job.set_step(4, "Preparing timeline segments")
         total_dur = float(info.get("duration", 60.0) or 60.0)
-        if scene_detection_enabled:
-            detector = SceneDetector(video)
-            start_scene_t = time.time()
-            last_logged_sec = 0.0
-
-            def _on_scene_progress(curr_sec, cuts_count):
-                nonlocal last_logged_sec
-                if curr_sec - last_logged_sec >= 15.0 or (curr_sec >= total_dur - 1.0):
-                    last_logged_sec = curr_sec
-                    pct = min(99, int((curr_sec / max(1.0, total_dur)) * 100))
-                    elapsed = time.time() - start_scene_t
-                    if curr_sec > 5.0 and elapsed > 0:
-                        speed = curr_sec / elapsed
-                        rem_sec = max(0, total_dur - curr_sec)
-                        eta_sec = int(rem_sec / max(0.1, speed))
-                        eta_str = f"{eta_sec // 60}m {eta_sec % 60}s" if eta_sec >= 60 else f"{eta_sec}s"
-                    else:
-                        eta_str = "calculating..."
-                    job.add_log(f"Detecting scenes: {int(curr_sec)}s / {int(total_dur)}s ({pct}%) — {cuts_count} cuts found (ETA: {eta_str})")
-
-            job.add_log(f"Starting scene detection across {int(total_dur)}s video (threshold: {scene_threshold})...")
-            scenes = detector.detect_scenes(threshold=scene_threshold, progress_callback=_on_scene_progress)
-            job.add_log(f"Scene detection complete: {len(scenes)} cuts detected.")
-        else:
-            d = clip_duration or config.CLIP_DURATION
-            scenes = []
-            s = 0.0
-            while s < total_dur:
-                e = min(s + d, total_dur)
-                scenes.append({"start": float(s), "end": float(e), "duration": float(e - s)})
-                s = e
-            job.add_log(f"Scene detection bypassed by user: partitioned into {len(scenes)} uniform segments.")
-
-        # 5. Merge scenes (with sentence boundary snapping)
-        job.set_step(5, "Merging scenes and snapping boundaries")
-        if scene_merger_enabled:
-            merger = SceneMerger(min_duration=min_clip_dur, max_duration=max_clip_dur)
-            merged_scenes = merger.merge(scenes, transcript=subtitle_transcript or transcript)
-            job.add_log(f"Scene merger enabled: {len(merged_scenes)} clips (min duration: {min_clip_dur}s, sentence-snapped)")
-        else:
-            merged_scenes = scenes
-            job.add_log(f"Scene merger bypassed by user: using {len(merged_scenes)} raw scenes.")
-
-        # Silence detection inspection (Toggleable)
-        if silence_trimming_enabled:
-            try:
-                from ai.silence_detector import SilenceDetector
-                s_detector = SilenceDetector(noise_threshold_db=silence_threshold_db)
-                silence_res = s_detector.detect_silence(video)
-                num_silences = len(silence_res.get("silences", []))
-                if num_silences:
-                    job.add_log(f"Silence detector: detected {num_silences} silent intervals ({silence_res.get('total_silence', 0):.1f}s dead-air).")
-            except Exception as se:
-                print(f"[PROCESS] Silence detection note: {se}")
+        d = clip_duration or config.CLIP_DURATION
+        scenes = []
+        s = 0.0
+        while s < total_dur:
+            e = min(s + d, total_dur)
+            scenes.append({"start": float(s), "end": float(e), "duration": float(e - s)})
+            s = e
+        merged_scenes = scenes
+        job.set_step(5, "Timeline segments ready")
 
         # ---- Clip count validation for COUNT mode ----
         if clipping_mode == config.CLIPPING_COUNT:
-            available = len(merged_scenes) if merged_scenes else len(scenes)
+            available = len(merged_scenes)
             requested = clip_count or 0
             if requested > available:
                 job.clip_count_conflict = {
@@ -567,87 +507,101 @@ def run_pipeline_job(job, app=None):
             old.unlink(missing_ok=True)
 
         expected_segments = []
-        # 5-Mode AI Workflows Engine Integration
-        workflow_mode = settings.get("workflow") or settings.get("workflow_mode")
-        if workflow_mode:
-            try:
-                from ai.workflows import (
-                    WorkflowSpec,
-                    WorkflowOptions,
-                    run_highlights_workflow,
-                    run_series_workflow,
-                    run_topic_workflow,
-                    run_recap_workflow,
-                    run_trailer_workflow,
-                )
-                wf_name = str(workflow_mode).lower().strip()
-                wf_runner_map = {
-                    "highlights": run_highlights_workflow,
-                    "series": run_series_workflow,
-                    "topic": run_topic_workflow,
-                    "recap": run_recap_workflow,
-                    "trailer": run_trailer_workflow,
-                }
-                if wf_name in wf_runner_map:
-                    wf_options_raw = settings.get("workflow_options") or {}
-                    wf_options = WorkflowOptions.from_json(wf_options_raw)
-                    clip_len_pref = settings.get("clip_length") or settings.get("clip_duration_preset") or "auto"
-                    spec = WorkflowSpec(workflow=wf_name, options=wf_options, clip_length=str(clip_len_pref))
-                    runner = wf_runner_map[wf_name]
 
-                    # Extract word-level timestamps from transcript
-                    transcript_words = []
-                    raw_t = subtitle_transcript or transcript or []
-                    for item in raw_t:
-                        if isinstance(item, dict):
-                            if "words" in item and isinstance(item["words"], list):
-                                for w in item["words"]:
-                                    if isinstance(w, dict):
-                                        transcript_words.append({
-                                            "word": str(w.get("word") or w.get("text") or ""),
-                                            "start": float(w.get("start", 0.0)),
-                                            "end": float(w.get("end", 0.0))
-                                        })
-                            elif "text" in item and "start" in item and "end" in item:
-                                text_words = str(item.get("text", "")).split()
-                                st = float(item.get("start", 0.0))
-                                et = float(item.get("end", st + 1.0))
-                                dur = max(0.1, et - st)
-                                w_dur = dur / max(1, len(text_words))
-                                for i, tw in enumerate(text_words):
-                                    transcript_words.append({
-                                        "word": tw,
-                                        "start": round(st + i * w_dur, 2),
-                                        "end": round(st + (i + 1) * w_dur, 2)
-                                    })
-                        elif isinstance(item, (list, tuple)) and len(item) >= 3:
-                            transcript_words.append({
-                                "word": str(item[0]),
-                                "start": float(item[1]),
-                                "end": float(item[2])
-                            })
+        # AI Clipping Mode: Offline (Default, Local Embedding Model) vs Online (Configured API Provider)
+        clipping_engine = str(settings.get("clipping_engine") or "offline").lower().strip()
+        raw_source_transcript = subtitle_transcript or transcript or []
 
-                    wf_res = runner(spec, transcript_words)
-                    if wf_res and getattr(wf_res, "candidates", None):
-                        job.add_log(f"AI Workflow '{wf_name.capitalize()}': {len(wf_res.candidates)} segments curated")
-                        expected_segments = [
-                            {
-                                "start": getattr(c, "start_time", getattr(c, "start", 0.0)),
-                                "end": getattr(c, "end_time", getattr(c, "end", 0.0)),
-                                "title": getattr(c, "hook_title", getattr(c, "title", f"Clip {idx}")),
-                                "hook_title": getattr(c, "hook_title", getattr(c, "title", "")),
-                                "virality_score": getattr(c, "virality_score", 70),
-                                "hook_type": getattr(c, "hook_type", "statement"),
-                                "point_labels": getattr(c, "point_labels", None),
-                            }
-                            for idx, c in enumerate(wf_res.candidates, start=1)
-                        ]
-                        merged_scenes = [
-                            {"start": s["start"], "end": s["end"]}
-                            for s in expected_segments
-                        ]
-            except Exception as wf_err:
-                job.add_log(f"Workflow engine note: {wf_err}")
+        if raw_source_transcript:
+            from services.transcript_parser import TranscriptParser
+            parsed_transcript = TranscriptParser.parse(raw_source_transcript)
+            if parsed_transcript:
+                target_count = clip_count if clipping_mode == config.CLIPPING_COUNT else None
+                min_dur = float(min_clip_dur or 45.0)
+                max_dur = float(max_clip_dur or 120.0)
+                clipper_result = None
+
+                if clipping_engine == "online":
+                    from services.gemini_clipper import GeminiClipper, LLM_PROVIDERS
+
+                    provider = (settings.get("api_provider") or settings_manager.get("api.provider") or "gemini").lower().strip()
+                    if provider not in LLM_PROVIDERS:
+                        provider = "gemini"
+                    keys_map = settings_manager.get("api.keys") or {}
+                    entry = keys_map.get(provider) or {} if isinstance(keys_map, dict) else {}
+                    api_key = (
+                        settings.get("gemini_api_key")
+                        or entry.get("key")
+                        or (settings_manager.get("api.geminiApiKey") if provider == "gemini" else "")
+                        or (os.environ.get("GEMINI_API_KEY", "") if provider == "gemini" else "")
+                    ).strip()
+
+                    if not api_key:
+                        raise RuntimeError(
+                            f"Online Clipping failed: No API key configured for '{LLM_PROVIDERS[provider]['name']}'. "
+                            "Please configure and test your API key in Settings → API."
+                        )
+
+                    job.add_log(f"Selected Clipping Mode: Online ({LLM_PROVIDERS[provider]['name']})")
+                    job.add_log("Sending transcript to online AI provider for clipping...")
+                    g_clipper = GeminiClipper(
+                        api_key=api_key,
+                        provider=provider,
+                        base_url=entry.get("base_url", ""),
+                        model=entry.get("model", ""),
+                    )
+                    res = g_clipper.analyze_and_clip(
+                        parsed_transcript,
+                        min_duration=min_dur,
+                        max_duration=max_dur,
+                        target_clip_count=target_count,
+                        language_hint=language,
+                    )
+                    if res.get("error"):
+                        raise RuntimeError(f"Online Clipping failed ({LLM_PROVIDERS[provider]['name']}): {res['error']}")
+                    if not res.get("clips"):
+                        raise RuntimeError(
+                            f"Online Clipping failed ({LLM_PROVIDERS[provider]['name']}): AI provider returned 0 valid clips."
+                        )
+                    clipper_result = res
+                    job.add_log(f"Online AI identified {len(res['clips'])} clips using {res.get('model_used', provider)}.")
+                else:
+                    job.add_log("Selected Clipping Mode: Offline (Local Embedding Model)")
+                    from services.embedding_clipper import EmbeddingClipper
+                    emb_clipper = EmbeddingClipper()
+                    clipper_result = emb_clipper.clip(
+                        parsed_transcript,
+                        min_duration=min_dur,
+                        max_duration=max_dur,
+                        target_clips=target_count,
+                    )
+                    job.add_log(f"Offline Embedding Clipper produced {len(clipper_result.get('clips', []))} semantic clips.")
+
+                if clipper_result and clipper_result.get("clips"):
+                    expected_segments = [
+                        {
+                            "start": float(c["start_time"]),
+                            "end": float(c["end_time"]),
+                            "title": str(c.get("title") or f"Clip {idx}"),
+                            "hook_title": str(c.get("title") or f"Clip {idx}"),
+                            "viral_score": int(c.get("viral_score", 85)),
+                            "virality_score": int(c.get("viral_score", 85)),
+                            "score": int(c.get("viral_score", 85)),
+                            "duration_sec": float(c.get("duration_sec", c["end_time"] - c["start_time"])),
+                        }
+                        for idx, c in enumerate(clipper_result["clips"], start=1)
+                    ]
+                    merged_scenes = [
+                        {
+                            "start": s["start"],
+                            "end": s["end"],
+                            "title": s["title"],
+                            "viral_score": s["viral_score"],
+                        }
+                        for s in expected_segments
+                    ]
+        elif clipping_engine == "online":
+            raise RuntimeError("Online Clipping failed: No speech transcript available to send to the AI provider.")
 
         if not expected_segments:
             if clipping_mode == config.CLIPPING_DURATION:
@@ -725,8 +679,8 @@ def run_pipeline_job(job, app=None):
         for clip_path in clips:
             project_state.add_clip(project_id, Path(clip_path).name, f"/download/clip/{Path(clip_path).name}")
 
-        # 7. AI Multi-Modal Ranking & Keyword Extraction
-        job.set_step(7, "Ranking clips and extracting viral hooks")
+        # 7. AI Multi-Modal Analysis & Keyword Extraction
+        job.set_step(7, "Analyzing audio energy, motion, emotions & keywords")
         keyword_extractor = None
         if keyword_extraction_enabled:
             try:
@@ -734,6 +688,24 @@ def run_pipeline_job(job, app=None):
                 keyword_extractor = KeywordExtractor()
             except Exception as kw_err:
                 logger.warning("Keyword extractor initialization error: %s", kw_err)
+
+        energy_curve = []
+        if audio_energy_enabled:
+            try:
+                from ai.audio_energy import AudioEnergyDetector
+                ae_res = AudioEnergyDetector().analyze(video)
+                energy_curve = ae_res.get("energy_curve") or []
+            except Exception as ae_err:
+                logger.warning("AudioEnergyDetector error: %s", ae_err)
+
+        motion_curve = []
+        if motion_detection_enabled:
+            try:
+                from ai.motion_detector import MotionDetector
+                md_res = MotionDetector().analyze(video)
+                motion_curve = md_res.get("motion_curve") or []
+            except Exception as md_err:
+                logger.warning("MotionDetector error: %s", md_err)
 
         candidate_items = []
         for name in clip_files:
@@ -755,6 +727,18 @@ def run_pipeline_job(job, app=None):
                 except Exception as kw_run_err:
                     logger.warning("Keyword extraction failed for clip: %s", kw_run_err)
 
+            clip_energy = 50.0
+            if audio_energy_enabled and energy_curve:
+                win_vals = [e["energy"] for e in energy_curve if e["end"] >= clip_start and e["start"] <= clip_end]
+                if win_vals:
+                    clip_energy = round(sum(win_vals) / len(win_vals), 1)
+
+            clip_motion = 50.0
+            if motion_detection_enabled and motion_curve:
+                m_vals = [m["motion"] for m in motion_curve if clip_start <= m["time"] <= clip_end]
+                if m_vals:
+                    clip_motion = round(sum(m_vals) / len(m_vals), 1)
+
             c_item = {
                 "name": name,
                 "url": f"/download/clip/{name}",
@@ -762,47 +746,32 @@ def run_pipeline_job(job, app=None):
                 "end": clip_end,
                 "duration": clip_dur,
                 "text": clip_text,
+                "title": seg.get("title") or seg.get("hook_title") or name,
+                "hook_title": seg.get("hook_title") or seg.get("title") or name,
                 "hashtags": hashtags,
-                "audio_energy": 75.0 if audio_energy_enabled else 60.0,
-                "motion_score": 72.0 if motion_detection_enabled else 60.0,
+                "audio_energy": clip_energy,
+                "motion_score": clip_motion,
                 "face_score": 80.0 if smart_reframe_enabled else 70.0,
-                "broll_enabled": bool(broll_enabled),
             }
 
             if emotion_detection_enabled and clip_text:
                 try:
                     from ai.emotion_detector import EmotionDetector
                     emo_det = EmotionDetector()
-                    emo_info = emo_det.detect_in_text(clip_text, audio_energy=75.0 if audio_energy_enabled else 60.0)
+                    emo_info = emo_det.detect_in_text(clip_text, audio_energy=clip_energy)
                     if emo_info and emo_info.get("emotion") != "neutral":
                         c_item["emotion"] = emo_info.get("emotion")
-                        c_item["emotion_label"] = emo_info.get("label")
+                        c_item["emotion_category"] = emo_info.get("category")
+                        c_item["emotion_label"] = emo_info.get("label") or emo_info.get("emotion")
                         c_item["emotion_emoji"] = emo_info.get("emoji")
+                        c_item["emotion_intensity"] = emo_info.get("intensity")
                 except Exception as emo_err:
                     logger.warning("Emotion detection note: %s", emo_err)
 
             candidate_items.append(c_item)
 
-        if viral_ranking_enabled:
-            try:
-                from ai.clip_ranker import ClipRanker
-                ranker = ClipRanker()
-                ranked_items = ranker.rank_clips(candidate_items)
-                if min_viral_score > 0 and len(ranked_items) > 1:
-                    qualifying = [item for item in ranked_items if item.get("score", 0) >= min_viral_score]
-                    if qualifying:
-                        ranked_items = qualifying
-                        job.add_log(f"Filtered {len(candidate_items) - len(qualifying)} clips below min viral score {min_viral_score:.1f}.")
-                    else:
-                        ranked_items = ranked_items[:1]
-                        job.add_log(f"No clips exceeded min viral score {min_viral_score:.1f}; retaining top candidate.")
-                job.clips_meta = ranked_items
-                job.add_log(f"AI Viral Ranking complete: scored & ranked {len(ranked_items)} clips.")
-            except Exception as rank_err:
-                logger.warning("Ranking error: %s", rank_err)
-                job.clips_meta = candidate_items
-        else:
-            job.clips_meta = candidate_items
+        job.clips_meta = candidate_items
+        job.add_log(f"Clip selection complete: {len(candidate_items)} clips ready.")
 
         # 8. Apply animated captions & render final clips
         job.set_step(8, "Rendering final clips with kinetic captions")
@@ -955,7 +924,6 @@ def run_pipeline_job(job, app=None):
             "whisper_enabled": whisper_enabled,
             "whisper_model": whisper_model,
             "uploaded_subtitle_file": uploaded_sub_filename,
-            "viral_ranking_enabled": viral_ranking_enabled,
             "clip_count_conflict": getattr(job, "clip_count_conflict", None),
             "source_video": job.filename,
             "caption_style": _style_to_dict(job.caption_style) if job.caption_style else None,
@@ -971,7 +939,6 @@ def run_pipeline_job(job, app=None):
             from models.project import Project
             from extensions import db
             from core.project_manager import project_manager
-            import json
 
             db_proj = None
             if project_id and str(project_id).isdigit():

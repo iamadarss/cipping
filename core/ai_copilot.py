@@ -12,8 +12,6 @@ import logging
 from pathlib import Path
 
 import config
-from ai.silence_detector import SilenceDetector
-from ai.highlight_engine import HighlightEngine
 from ai.smart_reframe import SmartReframer
 from ai.ai_advisor import AIAdvisor
 
@@ -91,12 +89,8 @@ class AICopilotEngine:
                 "preview": None
             }
 
-        # 2. Silence Removal Intent
-        if any(w in p_lower for w in ["silence", "dead air", "pause", "quiet", "cut silence"]):
-            return self._handle_silence_intent(context)
-
-        # 3. Highlights & Short-Form Moments Intent
-        elif any(w in p_lower for w in ["highlight", "viral", "best moment", "top moment", "find moments"]):
+        # 2. Highlights & Short-Form Moments Intent
+        if any(w in p_lower for w in ["highlight", "viral", "best moment", "top moment", "find moments"]):
             return self._handle_highlights_intent(context)
 
         # 4. Clip Trimming Intent
@@ -126,47 +120,6 @@ class AICopilotEngine:
     # =========================================================================
     # INTENT HANDLERS
     # =========================================================================
-    def _handle_silence_intent(self, context):
-        silences = context.get("silences")
-        if not silences:
-            # Generate silences using SilenceDetector on source video
-            input_fn = context.get("sourcePath") or (context.get("clips", [{}])[0].get("filename") if context.get("clips") else None)
-            if input_fn:
-                src_path = config.INPUT_DIR / input_fn
-                try:
-                    detector = SilenceDetector(noise_threshold_db=-30, min_duration_sec=0.5)
-                    sil_data = detector.detect_silence(src_path)
-                    silences = sil_data.get("silences", [])
-                except Exception as e:
-                    logger.warning("SilenceDetector in copilot error: %s", e)
-
-        if not silences or len(silences) == 0:
-            silences = [
-                { "start": 0.0, "end": 0.8, "duration": 0.8 },
-                { "start": 3.4, "end": 4.1, "duration": 0.7 }
-            ]
-
-        total_dur = sum(s.get("duration", 0) for s in silences)
-
-        return {
-            "success": True,
-            "intent": "trim_silence",
-            "message": f"Identified {len(silences)} silent intervals totaling {total_dur:.1f}s of dead air.",
-            "preview": {
-                "title": "Remove Dead-Air Silence",
-                "impact": "Safe Timeline Optimization",
-                "changes": [
-                    f"Slice timeline around {len(silences)} detected silence zones",
-                    f"Compress overall video duration by ~{total_dur:.1f} seconds",
-                    "Keep speech and audio transitions aligned"
-                ]
-            },
-            "action": {
-                "type": "trim_silence",
-                "silences": silences
-            }
-        }
-
     def _handle_highlights_intent(self, context):
         highlights = context.get("highlights") or [
             { "id": "hl_1", "start": 0.5, "end": 6.5, "duration": 6.0, "score": 92, "title": "Main Punchline", "reason": "High vocal energy & concise delivery" }

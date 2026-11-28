@@ -171,7 +171,7 @@ class AnimatedCaptionRenderer:
             or config.SUBTITLE_FONT
         )
 
-        # Detect Hindi / Devanagari Unicode codepoints and inject font fallback
+        # Detect Hindi / Devanagari Unicode codepoints and resolve single font family for libass
         has_devanagari = False
         if transcript and isinstance(transcript, list):
             for item in transcript:
@@ -184,28 +184,48 @@ class AnimatedCaptionRenderer:
                     if any('\u0900' <= c <= '\u097f' for c in w_str):
                         has_devanagari = True
                         break
-        if has_devanagari and "devanagari" not in font.lower() and "segoe" not in font.lower():
-            font = f"{font}, Segoe UI, Arial"
-        elif "devanagari" in font.lower() or "mukta" in font.lower():
-            font = f"{font}, Segoe UI, Mangal, Arial"
-        elif "anton" in font.lower() or "bebas" in font.lower():
-            font = f"{font}, Impact, Arial Black, Arial"
-        elif "playfair" in font.lower() or "cormorant" in font.lower():
-            font = f"{font}, Georgia, Times New Roman, serif"
-        elif "montserrat" in font.lower() or "poppins" in font.lower():
-            font = f"{font}, Inter, Arial, sans-serif"
+
+        font_lower = font.lower()
+        if has_devanagari or "devanagari" in font_lower:
+            font = "Noto Sans Devanagari"
+        elif "hind" in font_lower:
+            font = "Hind"
+        elif "khand" in font_lower:
+            font = "Khand"
+        elif "anton" in font_lower:
+            font = "Anton"
+        elif "bebas" in font_lower:
+            font = "Bebas Neue"
+        elif "poppins" in font_lower:
+            font = "Poppins"
+        elif "montserrat" in font_lower:
+            font = "Montserrat"
+        elif "oswald" in font_lower:
+            font = "Oswald"
+        elif "roboto" in font_lower:
+            font = "Roboto Condensed"
+        elif "bangers" in font_lower:
+            font = "Bangers"
+        elif "rubik" in font_lower:
+            font = "Rubik"
+        elif "inter" in font_lower:
+            font = "Inter"
+        elif "playfair" in font_lower or "cormorant" in font_lower:
+            font = "Georgia"
+        else:
+            font = "Montserrat"
 
         play_res_x = int(opts.get("play_res_x") or config.OUTPUT_WIDTH)
         play_res_y = int(opts.get("play_res_y") or config.OUTPUT_HEIGHT)
 
-        # Proportional scale factor relative to 360 CSS px mobile screen base
+        # Proportional scale factor relative to 240 CSS px mobile screen base
         if play_res_y > play_res_x:
             # Vertical / Portrait (9:16 Shorts e.g. 1080x1920)
-            scale_ratio = max(1.0, play_res_x / 360.0)
+            scale_ratio = max(1.0, play_res_x / 240.0)
         else:
             # Horizontal / Landscape (16:9 e.g. 1920x1080) or Square (1:1)
-            scale_ratio = max(1.0, play_res_y / 360.0)
-        stroke_ratio = max(1.0, scale_ratio * 0.75)
+            scale_ratio = max(1.0, play_res_y / 240.0)
+        stroke_ratio = max(1.0, scale_ratio * (2.0 / 3.0))
 
         try:
             raw_size = (
@@ -404,7 +424,7 @@ class AnimatedCaptionRenderer:
 
         return f"""[Script Info]
 ScriptType: v4.00+
-WrapStyle: 2
+WrapStyle: 0
 ScaledBorderAndShadow: yes
 PlayResX: {play_res_x}
 PlayResY: {play_res_y}
@@ -849,7 +869,38 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         merged_opts["play_res_x"] = target_w
         merged_opts["play_res_y"] = target_h
 
-        # Build & save the ASS file
+        # 1. Check if 1:1 Pixel-Parity Overlay Renderer should be used (Pill backgrounds, exact wrapping, styling)
+        anim_name = (merged_opts.get("animation") or "").lower().replace("-", "_")
+        use_pixel_parity = (
+            merged_opts.get("render_engine") != "ass"
+            and (
+                anim_name in ("active_word_pill", "word_highlight", "soft_pop", "pop", "color_karaoke", "none")
+                or bool(merged_opts.get("wordBox"))
+                or bool(merged_opts.get("glowEnabled"))
+                or bool(merged_opts.get("glow"))
+                or bool(merged_opts.get("twoLineHierarchy"))
+                or bool(merged_opts.get("two_line_hierarchy"))
+                or bool(merged_opts.get("isTilted"))
+                or float(merged_opts.get("keywordScale", 1.0)) > 1.05
+                or merged_opts.get("bgMode") in ("solid", "semi")
+            )
+        )
+
+        if use_pixel_parity:
+            try:
+                from ai.pixel_caption_renderer import pixel_caption_renderer
+                pix_res = pixel_caption_renderer.render_overlay_track(
+                    input_video=input_video,
+                    transcript=transcript,
+                    output_video=output_video,
+                    style=merged_opts
+                )
+                if pix_res and Path(pix_res).exists() and Path(pix_res).stat().st_size > 1000:
+                    return pix_res
+            except Exception as pix_err:
+                print(f"[WARN] PixelParityRenderer fallback to ASS: {pix_err}")
+
+        # 2. Native ASS Fallback Renderer with exact fontsdir and smart wrapping
         ass_dir = config.SUBTITLE_DIR
         ass_file = ass_dir / f"{output_video.stem}_captions.ass"
         self.save_ass(transcript, ass_file, merged_opts)
@@ -857,6 +908,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # Windows path escaping for the ASS filter
         ass_path = str(ass_file.resolve()).replace("\\", "/")
         ass_path_escaped = ass_path.replace(":", r"\:")
+        fonts_dir_escaped = (Path(__file__).resolve().parent.parent / "assets" / "fonts").resolve().as_posix().replace(":", r"\:")
+        ass_filter_spec = f"ass='{ass_path_escaped}':fontsdir='{fonts_dir_escaped}'"
 
         # Compose video filtergraph: scale/crop to target resolution if needed, then burn ASS
         filters = []
@@ -872,11 +925,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 ph = merged_opts.get("play_res_y", target_h)
                 fg, meta = template_engine.build_video_filtergraph(prem_tmpl, pw, ph, pw, ph)
                 out_tag = meta.get("output_tag", "vframed")
-                filters.append(f"{fg};[{out_tag}]ass='{ass_path_escaped}'")
+                filters.append(f"{fg};[{out_tag}]{ass_filter_spec}")
             else:
-                filters.append(f"ass='{ass_path_escaped}'")
+                filters.append(ass_filter_spec)
         except Exception as e:
-            filters.append(f"ass='{ass_path_escaped}'")
+            filters.append(ass_filter_spec)
 
         vf_filter = ",".join(filters)
 

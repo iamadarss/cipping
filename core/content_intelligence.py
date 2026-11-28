@@ -10,8 +10,6 @@ import time
 from pathlib import Path
 
 import config
-from ai.scene_detector import SceneDetector
-from ai.silence_detector import SilenceDetector
 from ai.highlight_engine import HighlightEngine
 from utils.video_utils import VideoLoader
 
@@ -62,16 +60,10 @@ class ContentIntelligenceEngine:
         total_duration = float(meta.get("duration", 30.0))
         loader.close()
 
-        # 2. Scene Detection
-        scene_det = SceneDetector()
-        scenes = scene_det.detect_scenes(src)
+        scenes = []
+        silences = []
 
-        # 3. Silence Detection
-        silence_det = SilenceDetector()
-        silences_data = silence_det.detect_silence(src)
-        silences = silences_data.get("silences", [])
-
-        # 4. Highlight & Candidate Extraction
+        # 2. Highlight & Candidate Extraction
         hl_engine = HighlightEngine()
         raw_highlights = hl_engine.detect_highlights(src, transcript=transcript, scenes=scenes)
 

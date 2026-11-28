@@ -22,12 +22,12 @@
         } catch (e) { }
     </script>
     <!-- Dedicated Caption Studio Stylesheet -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/caption_studio/caption_studio.css') }}">
-    <!-- Google Fonts Matching Project Standards -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/caption_studio/caption_studio.css') }}?v=3.0">
+    <!-- Google Fonts Matching Project Standards & All 50 Presets -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=DM+Sans:ital,wght@0,500;0,700;1,500;1,700&family=Fira+Code:wght@500;700&family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Montserrat:wght@700;800;900&family=Mukta:wght@500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Oswald:wght@700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@700;800&family=Poppins:wght@600;700;800;900&family=Roboto:wght@500;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Bebas+Neue&family=Caveat:wght@600;700&family=Fredoka:wght@600;700&family=Hind:wght@600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800;900&family=Khand:wght@600;700&family=Manrope:wght@600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Noto+Sans+Devanagari:wght@400;500;600;700;800;900&family=Oswald:wght@600;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,700&family=Plus+Jakarta+Sans:wght@700;800&family=Poppins:wght@600;700;800;900&family=Roboto+Condensed:wght@700;800&family=Rozha+One&family=Rubik:wght@700;800;900&family=Silkscreen:wght@700&family=Space+Mono:wght@700&family=Yatra+One&display=swap"
         rel="stylesheet">
 </head>
 
@@ -170,9 +170,11 @@
                                 </div>
                             </div>
 
-                            <!-- Video Element Player -->
+                            <!-- Video Element Player & 1080x1920 Render Canvas -->
                             <div class="video-canvas-box" id="previewCanvasBox">
                                 <video id="captionVideo" playsinline preload="auto" style="display:none;"></video>
+                                <canvas id="captionRenderCanvas" width="1080" height="1920"
+                                    style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:15; display:block;"></canvas>
                             </div>
 
                             <!-- Live Caption Preview Overlay on Video (hidden until video is loaded) -->
@@ -272,31 +274,114 @@
                 <!-- Two-Column Stage: Column 1 (Presets) & Column 2 (Settings) -->
                 <div class="stage-split-container" id="stageSplitContainer">
 
-                    <!-- COLUMN 1: TRENDING CAPTION PRESETS (Instagram, YouTube, TikTok) -->
+                    <!-- COLUMN 1 / CENTER PANEL: TRENDING PRESETS + FONT & ASSET MANAGER -->
                     <section class="workspace-panel panel-presets" id="colPresets">
-                        <div class="panel-header">
-                            <div class="panel-header-title">
-                                <svg data-lucide="sparkles" width="16" height="16" style="color:var(--primary);"></svg>
-                                <span>Trending Presets</span>
+                        <div class="panel-header" style="padding-bottom: 8px;">
+                            <div class="panel-header-tabs" style="display:flex; align-items:center; gap:4px; background:var(--surface-2, #181A1F); padding:3px; border-radius:8px; border:1px solid #2A2D37;">
+                                <button type="button" class="tab-btn active" id="tabTrendingPresetsBtn" style="display:flex; align-items:center; gap:6px; padding:5px 12px; font-size:12px; font-weight:700; border-radius:6px; border:none; background:var(--surface-3, #222634); color:#FFFFFF; cursor:pointer;">
+                                    <svg data-lucide="sparkles" width="14" height="14" style="color:var(--primary);"></svg>
+                                    <span>Trending Presets</span>
+                                </button>
+                                <button type="button" class="tab-btn" id="tabFontManagerBtn" style="display:flex; align-items:center; gap:6px; padding:5px 12px; font-size:12px; font-weight:600; border-radius:6px; border:none; background:transparent; color:var(--text-muted); cursor:pointer;">
+                                    <svg data-lucide="type" width="14" height="14"></svg>
+                                    <span>Font Manager</span>
+                                </button>
                             </div>
-                            <span class="panel-badge">1-Click Apply</span>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <button type="button" class="btn btn-secondary btn-xs" id="openTranscriptFromPresetsBtn"
+                                    title="Open Caption Transcript Editor">
+                                    <svg data-lucide="file-text" width="12" height="12" style="color:var(--primary);"></svg>
+                                    <span>Transcript</span>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Category Filter Pills -->
-                        <div class="preset-filter-pills" id="presetFilterPills">
-                            <button type="button" class="filter-pill active" data-category="all">All (24)</button>
-                            <button type="button" class="filter-pill" data-category="cinematic master">Cinematic
-                                Master</button>
-                            <button type="button" class="filter-pill" data-category="card & aesthetic">Card &
-                                Aesthetic</button>
-                            <button type="button" class="filter-pill" data-category="loud captions">Loud
-                                Captions</button>
-                            <button type="button" class="filter-pill" data-category="custom">My Presets</button>
+                        <!-- TAB VIEW 1: TRENDING PRESETS LIBRARY -->
+                        <div class="panel-tab-content" id="viewTrendingPresets" style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
+                            <!-- Category Filter Pills & Auto-Play Switch -->
+                            <div class="preset-filters-bar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px 6px 10px; border-bottom:1px solid rgba(255,255,255,0.06); flex-shrink:0;">
+                                <div class="preset-filter-pills" id="presetFilterPills" style="display:flex; gap:5px; overflow-x:auto; scrollbar-width:none; flex:1; padding-bottom:2px;">
+                                    <button type="button" class="filter-pill active" data-category="all">All (50)</button>
+                                    <button type="button" class="filter-pill" data-category="loud_viral">Loud & Viral (10)</button>
+                                    <button type="button" class="filter-pill" data-category="cinematic_master">Cinematic Master (10)</button>
+                                    <button type="button" class="filter-pill" data-category="neon_glow">Neon & Glow (10)</button>
+                                    <button type="button" class="filter-pill" data-category="card_aesthetic">Card & Aesthetic (10)</button>
+                                    <button type="button" class="filter-pill" data-category="creative_glitch">Creative & Glitch (5)</button>
+                                    <button type="button" class="filter-pill" data-category="hindi_special">Hindi / Devanagari (5)</button>
+                                    <button type="button" class="filter-pill" data-category="custom">My Presets</button>
+                                </div>
+                                <button type="button" class="btn btn-secondary btn-xs" id="toggleAutoAnimBtn" style="white-space:nowrap; display:flex; align-items:center; gap:6px; padding:4px 9px; font-size:11px; font-weight:600; border-radius:6px; border:1px solid rgba(255,255,255,0.1); background:#151821; color:#10B981; cursor:pointer;" title="Toggle continuous loop animation preview for all preset cards">
+                                    <span class="anim-status-dot" style="width:7px; height:7px; border-radius:50%; background:#10B981; box-shadow:0 0 8px #10B981;"></span>
+                                    <span id="autoPlayBtnText">Auto-Play: ON</span>
+                                </button>
+                            </div>
+
+                            <!-- Scrollable Preset Cards Grid -->
+                            <div class="presets-scroll-grid" id="presetsGrid">
+                                <!-- Injected dynamically by JS -->
+                            </div>
                         </div>
 
-                        <!-- Scrollable Preset Cards Grid -->
-                        <div class="presets-scroll-grid" id="presetsGrid">
-                            <!-- Injected dynamically by JS for full interactivity -->
+                        <!-- TAB VIEW 2: CREATOR FONT MANAGER -->
+                        <div class="panel-tab-content" id="viewFontManager" style="display:none; flex-direction:column; flex:1; min-height:0; overflow-y:auto; padding:12px; gap:12px;">
+                            <!-- Header & Stats Summary -->
+                            <div class="asset-mgr-section" id="secFontManager">
+                                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px;">
+                                    <div>
+                                        <div style="display:flex; align-items:center; gap:8px;">
+                                            <svg data-lucide="type" width="16" height="16" style="color:var(--primary);"></svg>
+                                            <span style="font-weight:700; font-size:13.5px; color:#FFFFFF;">Creator Fonts Manager</span>
+                                            <span id="fontsSummaryBadge" class="panel-badge" style="background:rgba(16,185,129,0.15); color:#10B981; border:1px solid rgba(16,185,129,0.3); font-size:10.5px; padding:2px 8px; border-radius:12px;">Checking fonts...</span>
+                                        </div>
+                                        <div style="font-size:11px; color:#9CA3AF; margin-top:3px; line-height:1.4;">
+                                            TrueType (.ttf) fonts required for 1:1 Canvas and FFmpeg export parity.
+                                        </div>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                        <button type="button" class="btn btn-secondary btn-xs" id="refreshFontsStatusBtn" title="Check Fonts Availability">
+                                            <svg data-lucide="refresh-cw" width="11" height="11"></svg>
+                                            <span>Check</span>
+                                        </button>
+                                        <button type="button" class="btn btn-primary btn-xs" id="downloadAllFontsBtn" title="Download All Missing Fonts">
+                                            <svg data-lucide="download" width="11" height="11"></svg>
+                                            <span>Download All</span>
+                                        </button>
+                                        <input type="file" id="fontUploadInput" accept=".ttf,.otf" style="display:none;">
+                                        <button type="button" class="btn btn-secondary btn-xs" id="uploadFontBtn" title="Upload Custom Font (.ttf / .otf)">
+                                            <svg data-lucide="upload" width="11" height="11"></svg>
+                                            <span>Upload</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Missing Fonts Warning Banner (visible when fonts are missing) -->
+                                <div id="missingFontsBanner" style="display:none; padding:8px 12px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); border-radius:8px; font-size:11.5px; color:#FBBF24; margin-bottom:10px; align-items:center; justify-content:space-between; gap:10px;">
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <svg data-lucide="alert-triangle" width="14" height="14" style="color:#FBBF24; flex-shrink:0;"></svg>
+                                        <span id="missingFontsBannerText">Some preset fonts are not installed locally.</span>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-xs" id="bannerDownloadAllBtn" style="background:#F59E0B; border-color:#F59E0B; color:#000; font-weight:700;">Download All</button>
+                                </div>
+
+                                <!-- Font Filter & Search Bar -->
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                                    <div class="preset-filter-pills" id="fontCategoryPills" style="padding:0; border:none; gap:4px;">
+                                        <button type="button" class="filter-pill active" data-font-filter="all">All</button>
+                                        <button type="button" class="filter-pill" data-font-filter="installed">Installed</button>
+                                        <button type="button" class="filter-pill" data-font-filter="missing">Missing</button>
+                                        <button type="button" class="filter-pill" data-font-filter="hindi">Hindi / Devanagari</button>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:4px; background:#111315; border:1px solid #2A2D37; border-radius:6px; padding:3px 8px; flex:1; max-width:180px;">
+                                        <svg data-lucide="search" width="11" height="11" style="color:#6B7280;"></svg>
+                                        <input type="text" id="fontSearchInput" placeholder="Search font..." style="background:transparent; border:none; color:#FFF; font-size:11px; outline:none; width:100%;">
+                                    </div>
+                                </div>
+
+                                <!-- Dynamic Font Cards List -->
+                                <div class="fonts-status-list" id="fontsStatusList" style="display:flex; flex-direction:column; gap:8px;">
+                                    <!-- Populated dynamically via JS -->
+                                </div>
+                            </div>
                         </div>
                     </section>
 
@@ -309,6 +394,11 @@
                                 <span>Caption Styling</span>
                             </div>
                             <div class="panel-header-actions" style="display:flex; align-items:center; gap:6px;">
+                                <button type="button" class="btn btn-secondary btn-xs" id="openTranscriptFromSettingsBtn"
+                                    title="Open Caption Transcript Editor">
+                                    <svg data-lucide="file-text" width="12" height="12" style="color:var(--primary);"></svg>
+                                    <span>Transcript</span>
+                                </button>
                                 <button type="button" class="btn btn-primary btn-xs" id="savePresetBtn"
                                     title="Save current styling as a custom preset">
                                     <svg data-lucide="bookmark-plus" width="12" height="12"></svg>
@@ -330,44 +420,108 @@
                         <!-- Accordion Settings Container -->
                         <div class="settings-accordions-scroll" id="settingsAccordions">
 
-                            <!-- ACCORDION 1: TYPOGRAPHY & FONT -->
+                                                        <!-- ACCORDION 1: TYPOGRAPHY & FONT -->
                             <div class="accordion-group open" id="accordionFont">
                                 <div class="accordion-header" data-target="accordionFont">
                                     <div class="accordion-header-left">
-                                        <svg data-lucide="type" width="15" height="15"
-                                            style="color:var(--primary);"></svg>
+                                        <svg data-lucide="type" width="15" height="15" style="color:var(--primary);"></svg>
                                         <span>Typography & Font</span>
                                     </div>
                                     <div class="accordion-header-right">
-                                        <span class="accordion-meta-badge" id="fontMetaBadge">Inter • 42px</span>
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
+                                        <span class="accordion-meta-badge" id="fontMetaBadge">Montserrat • 42px</span>
+                                        <svg data-lucide="chevron-down" width="14" height="14" class="accordion-arrow"></svg>
                                     </div>
                                 </div>
                                 <div class="accordion-body">
-                                    <!-- Font Family -->
+                                    <!-- Primary Font Family -->
                                     <div class="setting-row">
-                                        <span class="setting-label">Font Family</span>
+                                        <span class="setting-label">Primary Font</span>
                                         <select id="fontFamilySelect" class="setting-select">
-                                            <option value="Inter" selected>Inter (Clean Modern)</option>
-                                            <option value="Montserrat">Montserrat (Bold Viral)</option>
-                                            <option value="Poppins">Poppins (Geometric)</option>
-                                            <option value="Anton">Anton (High Impact)</option>
+                                            <!-- Viral & High Retention Fonts -->
+                                            <option value="Montserrat" selected>Montserrat (Bold Viral)</option>
+                                            <option value="Anton">Anton (Ultra Punch)</option>
                                             <option value="Bebas Neue">Bebas Neue (Tall Display)</option>
-                                            <option value="Outfit">Outfit (Social Trendy)</option>
-                                            <option value="Roboto">Roboto (Standard)</option>
-                                            <option value="Plus Jakarta Sans">Plus Jakarta (Premium)</option>
-                                            <option value="Oswald">Oswald (Condensed)</option>
-                                            <option value="DM Sans">DM Sans (Editorial)</option>
-                                            <option value="Fira Code">Fira Code (Tech/Monospace)</option>
-                                            <option value="Manrope">Manrope (Clean)</option>
+                                            <option value="Poppins">Poppins (Geometric Bold)</option>
+                                            <option value="Inter">Inter (Clean ExtraBold)</option>
+                                            <option value="Plus Jakarta Sans">Plus Jakarta Sans (Modern)</option>
+                                            <option value="Oswald">Oswald (Bold Condensed)</option>
+                                            <option value="Roboto Condensed">Roboto Condensed (Heavy)</option>
+                                            <option value="Rubik">Rubik (ExtraBold Modern)</option>
+                                            <option value="Bangers">Bangers (Comic / Loud)</option>
+                                            <option value="Arial Black">Arial Black (Heavy Impact)</option>
+                                            <!-- Aesthetic / Creative Fonts -->
+                                            <option value="Playfair Display">Playfair Display (Luxury Serif)</option>
+                                            <option value="Instrument Serif">Instrument Serif (Editorial)</option>
+                                            <option value="Caveat">Caveat (Handwriting Script)</option>
+                                            <option value="Permanent Marker">Permanent Marker (Street Art)</option>
+                                            <option value="Space Mono">Space Mono (Cyber / Code)</option>
+                                            <option value="Silkscreen">Silkscreen (8-Bit Pixel)</option>
+                                            <option value="Fredoka">Fredoka (Bubble Cute)</option>
+                                            <!-- Hindi / Devanagari Fonts -->
+                                            <option value="Noto Sans Devanagari">Noto Sans Devanagari (Hindi)</option>
+                                            <option value="Hind">Hind (Hindi Clean Bold)</option>
+                                            <option value="Khand">Khand (Hindi Condensed)</option>
+                                            <option value="Rozha One">Rozha One (Hindi Royal)</option>
+                                            <option value="Yatra One">Yatra One (Hindi Handcrafted)</option>
                                         </select>
                                     </div>
 
-                                    <!-- Font Weight -->
+                                    <!-- Real-time Font Availability Status in Inspector -->
+                                    <div id="fontAvailabilityIndicator" style="margin-top: -2px; margin-bottom: 8px; padding: 5px 10px; border-radius: 6px; font-size: 11px; display: flex; align-items: center; justify-content: space-between; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); color: #10B981;">
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            <span id="fontStatusDot" style="width:6px; height:6px; border-radius:50%; background:#10B981; display:inline-block;"></span>
+                                            <span id="fontStatusText">Font Installed (.ttf)</span>
+                                        </div>
+                                        <button type="button" class="btn btn-secondary btn-xs" id="fontMissingDownloadBtn" style="display:none; padding:2px 8px; font-size:10.5px;">Download</button>
+                                        <button type="button" class="btn btn-ghost btn-xs" id="openFontManagerFromStyleBtn" style="padding:2px 6px; font-size:10px; color:#9CA3AF;" title="Open Font Manager">Manage ↗</button>
+                                    </div>
+
+                                    <!-- Accent / Keyword Font Family (for 2-font mixed presets) -->
+                                    <div class="setting-row">
+                                        <span class="setting-label">Accent Font</span>
+                                        <select id="accentFontFamilySelect" class="setting-select">
+                                            <option value="Montserrat" selected>Montserrat (Bold Viral)</option>
+                                            <option value="Anton">Anton (Ultra Punch)</option>
+                                            <option value="Bebas Neue">Bebas Neue (Tall Display)</option>
+                                            <option value="Poppins">Poppins (Geometric Bold)</option>
+                                            <option value="Inter">Inter (Clean ExtraBold)</option>
+                                            <option value="Plus Jakarta Sans">Plus Jakarta Sans (Modern)</option>
+                                            <option value="Oswald">Oswald (Bold Condensed)</option>
+                                            <option value="Roboto Condensed">Roboto Condensed (Heavy)</option>
+                                            <option value="Rubik">Rubik (ExtraBold Modern)</option>
+                                            <option value="Bangers">Bangers (Comic / Loud)</option>
+                                            <option value="Arial Black">Arial Black (Heavy Impact)</option>
+                                            <option value="Playfair Display">Playfair Display (Luxury Serif)</option>
+                                            <option value="Instrument Serif">Instrument Serif (Editorial)</option>
+                                            <option value="Caveat">Caveat (Handwriting Script)</option>
+                                            <option value="Permanent Marker">Permanent Marker (Street Art)</option>
+                                            <option value="Space Mono">Space Mono (Cyber / Code)</option>
+                                            <option value="Silkscreen">Silkscreen (8-Bit Pixel)</option>
+                                            <option value="Fredoka">Fredoka (Bubble Cute)</option>
+                                            <option value="Noto Sans Devanagari">Noto Sans Devanagari (Hindi)</option>
+                                            <option value="Hind">Hind (Hindi Clean Bold)</option>
+                                            <option value="Khand">Khand (Hindi Condensed)</option>
+                                            <option value="Rozha One">Rozha One (Hindi Royal)</option>
+                                            <option value="Yatra One">Yatra One (Hindi Handcrafted)</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- Font Size with Stepper Buttons (20px to 120px) -->
+                                    <div class="setting-row">
+                                        <span class="setting-label">Font Size</span>
+                                        <div class="slider-stepper-control">
+                                            <button type="button" class="stepper-btn" id="fontSizeDecBtn">-</button>
+                                            <input type="range" id="fontSizeRange" class="emerald-range-slider" min="20" max="120" value="42">
+                                            <button type="button" class="stepper-btn" id="fontSizeIncBtn">+</button>
+                                            <span class="value-badge"><span id="fontSizeDisplay">42</span>px</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Font Weight (400 to 900) -->
                                     <div class="setting-row">
                                         <span class="setting-label">Font Weight</span>
                                         <select id="fontWeightSelect" class="setting-select">
+                                            <option value="400">Regular (400)</option>
                                             <option value="500">Medium (500)</option>
                                             <option value="600">Semi-Bold (600)</option>
                                             <option value="700">Bold (700)</option>
@@ -376,51 +530,65 @@
                                         </select>
                                     </div>
 
-                                    <!-- Font Size with Stepper Buttons -->
-                                    <div class="setting-row">
-                                        <span class="setting-label">Font Size</span>
-                                        <div class="slider-stepper-control">
-                                            <button type="button" class="stepper-btn" id="fontSizeDecBtn">-</button>
-                                            <input type="range" id="fontSizeRange" class="emerald-range-slider" min="16"
-                                                max="96" value="42">
-                                            <button type="button" class="stepper-btn" id="fontSizeIncBtn">+</button>
-                                            <span class="value-badge"><span id="fontSizeDisplay">42</span>px</span>
+                                    <!-- Italic & Uppercase Toggles -->
+                                    <div class="setting-row" style="display:flex; gap:12px;">
+                                        <div style="flex:1; display:flex; align-items:center; justify-content:space-between; background:var(--surface-2, #181A1F); padding:6px 10px; border-radius:8px; border:1px solid #2A2D37;">
+                                            <span class="setting-label" style="font-size:12px; margin:0;">Italic</span>
+                                            <label class="toggle-switch-sm">
+                                                <input type="checkbox" id="italicToggle">
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                        </div>
+                                        <div style="flex:1; display:flex; align-items:center; justify-content:space-between; background:var(--surface-2, #181A1F); padding:6px 10px; border-radius:8px; border:1px solid #2A2D37;">
+                                            <span class="setting-label" style="font-size:12px; margin:0;">Uppercase</span>
+                                            <label class="toggle-switch-sm">
+                                                <input type="checkbox" id="uppercaseToggle" checked>
+                                                <span class="toggle-slider"></span>
+                                            </label>
                                         </div>
                                     </div>
 
-                                    <!-- Letter Spacing -->
+                                    <!-- Letter Spacing (-4px to 20px) -->
                                     <div class="setting-row">
                                         <span class="setting-label">Letter Spacing</span>
                                         <div class="slider-control">
-                                            <input type="range" id="letterSpacingRange" class="emerald-range-slider"
-                                                min="-2" max="12" value="0">
+                                            <input type="range" id="letterSpacingRange" class="emerald-range-slider" min="-4" max="20" value="0">
                                             <span class="value-badge"><span id="letterSpacingDisplay">0</span>px</span>
                                         </div>
                                     </div>
 
-                                    <!-- Line Height -->
+                                    <!-- Line Height (0.8 to 1.6) -->
                                     <div class="setting-row">
                                         <span class="setting-label">Line Height</span>
                                         <div class="slider-control">
-                                            <input type="range" id="lineHeightRange" class="emerald-range-slider"
-                                                min="0.8" max="2.0" step="0.1" value="1.2">
-                                            <span class="value-badge"><span id="lineHeightDisplay">1.2</span></span>
+                                            <input type="range" id="lineHeightRange" class="emerald-range-slider" min="0.8" max="1.6" step="0.05" value="1.2">
+                                            <span class="value-badge"><span id="lineHeightDisplay">1.20</span></span>
                                         </div>
+                                    </div>
+
+                                    <!-- 2-Line Visual Hierarchy Toggle -->
+                                    <div class="setting-subheader" style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; padding:8px 10px; background:rgba(16, 185, 129, 0.06); border:1px solid rgba(16, 185, 129, 0.2); border-radius:8px;">
+                                        <div style="display:flex; flex-direction:column; gap:2px;">
+                                            <span style="font-size:12px; font-weight:700; color:#FFFFFF;">2-Line Visual Hierarchy</span>
+                                            <span style="font-size:10.5px; color:#9CA3AF;">Line 1 Setup (75%) • Line 2 Punch (100%)</span>
+                                        </div>
+                                        <label class="toggle-switch-sm">
+                                            <input type="checkbox" id="visualHierarchyToggle">
+                                            <span class="toggle-slider"></span>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- ACCORDION 2: LOCATION & POSITIONING -->
+                            <!-- ACCORDION 2: LOCATION, ANCHOR & TILT (3D ROTATION) -->
                             <div class="accordion-group open" id="accordionPosition">
                                 <div class="accordion-header" data-target="accordionPosition">
                                     <div class="accordion-header-left">
-                                        <svg data-lucide="move" width="15" height="15"
-                                            style="color:var(--primary);"></svg>
-                                        <span>Location & Position</span>
+                                        <svg data-lucide="move" width="15" height="15" style="color:var(--primary);"></svg>
+                                        <span>Location, Anchor & Tilt</span>
                                     </div>
                                     <div class="accordion-header-right">
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
+                                        <svg data-lucide="chevron-down" width="14" height="14" class="accordion-arrow"></svg>
                                     </div>
                                 </div>
                                 <div class="accordion-body">
@@ -428,12 +596,10 @@
                                     <div class="setting-row">
                                         <span class="setting-label">Quick Anchor</span>
                                         <div class="button-group-segment">
-                                            <button type="button" class="segment-btn" id="posTopBtn"
-                                                data-y="18">Top</button>
-                                            <button type="button" class="segment-btn" id="posMiddleBtn"
-                                                data-y="50">Middle</button>
-                                            <button type="button" class="segment-btn active" id="posBottomBtn"
-                                                data-y="82">Bottom</button>
+                                            <button type="button" class="segment-btn" id="posTopBtn" data-y="18">Top</button>
+                                            <button type="button" class="segment-btn" id="posMiddleBtn" data-y="50">Middle</button>
+                                            <button type="button" class="segment-btn active" id="posBottomBtn" data-y="82">Bottom</button>
+                                            <button type="button" class="segment-btn" id="posCustomBtn">Custom</button>
                                         </div>
                                     </div>
 
@@ -441,73 +607,84 @@
                                     <div class="setting-row" id="accordionSettingsType">
                                         <span class="setting-label">Alignment</span>
                                         <div class="button-group-segment">
-                                            <button type="button" class="segment-btn" id="alignLeftBtn"
-                                                data-align="left">
+                                            <button type="button" class="segment-btn" id="alignLeftBtn" data-align="left" title="Align Left">
                                                 <svg data-lucide="align-left" width="13" height="13"></svg>
                                             </button>
-                                            <button type="button" class="segment-btn active" id="alignCenterBtn"
-                                                data-align="center">
+                                            <button type="button" class="segment-btn active" id="alignCenterBtn" data-align="center" title="Align Center">
                                                 <svg data-lucide="align-center" width="13" height="13"></svg>
                                             </button>
-                                            <button type="button" class="segment-btn" id="alignRightBtn"
-                                                data-align="right">
+                                            <button type="button" class="segment-btn" id="alignRightBtn" data-align="right" title="Align Right">
                                                 <svg data-lucide="align-right" width="13" height="13"></svg>
                                             </button>
                                         </div>
                                     </div>
 
-                                    <!-- Y Position % -->
+                                    <!-- Vertical (Y) % (0% to 100%) -->
                                     <div class="setting-row">
                                         <span class="setting-label">Vertical (Y)</span>
                                         <div class="slider-control">
-                                            <input type="range" id="posYPercentRange" class="emerald-range-slider"
-                                                min="5" max="95" value="82">
+                                            <input type="range" id="posYPercentRange" class="emerald-range-slider" min="0" max="100" value="82">
                                             <span class="value-badge"><span id="posYPercentDisplay">82</span>%</span>
                                         </div>
                                     </div>
 
-                                    <!-- X Position % -->
+                                    <!-- Horizontal (X) % (0% to 100%) -->
                                     <div class="setting-row">
                                         <span class="setting-label">Horizontal (X)</span>
                                         <div class="slider-control">
-                                            <input type="range" id="posXPercentRange" class="emerald-range-slider"
-                                                min="10" max="90" value="50">
+                                            <input type="range" id="posXPercentRange" class="emerald-range-slider" min="0" max="100" value="50">
                                             <span class="value-badge"><span id="posXPercentDisplay">50</span>%</span>
                                         </div>
+                                    </div>
+
+                                    <!-- Rotation / Tilt (-25° to +25°) -->
+                                    <div class="setting-row">
+                                        <span class="setting-label">Rotation / Tilt</span>
+                                        <div class="slider-control">
+                                            <input type="range" id="captionTiltRange" class="emerald-range-slider" min="-25" max="25" step="1" value="0">
+                                            <span class="value-badge"><span id="captionTiltDisplay">0</span>°</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Line Width / Max Lines Wrap (1 Line, 2 Lines, 3 Lines) -->
+                                    <div class="setting-row">
+                                        <span class="setting-label">Max Lines Wrap</span>
+                                        <select id="maxLinesSelect" class="setting-select">
+                                            <option value="1">1 Line (Single Focus)</option>
+                                            <option value="2" selected>2 Lines (Standard Punch)</option>
+                                            <option value="3">3 Lines (Extended Speech)</option>
+                                            <option value="auto">Auto Fluid Wrap</option>
+                                        </select>
                                     </div>
 
                                     <!-- Scale -->
                                     <div class="setting-row">
                                         <span class="setting-label">Scale</span>
                                         <div class="slider-control">
-                                            <input type="range" id="captionScaleSlider" class="emerald-range-slider"
-                                                min="50" max="180" value="100">
+                                            <input type="range" id="captionScaleSlider" class="emerald-range-slider" min="50" max="180" value="100">
                                             <span class="value-badge"><span id="captionScaleDisplay">100</span>%</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- ACCORDION 3: COLORS & FILL -->
+                            <!-- ACCORDION 3: COLORS, HIGHLIGHTS & GRADIENTS -->
                             <div class="accordion-group open" id="accordionText">
                                 <div class="accordion-header" data-target="accordionText">
                                     <div class="accordion-header-left">
-                                        <svg data-lucide="palette" width="15" height="15"
-                                            style="color:var(--primary);"></svg>
-                                        <span>Colors & Highlight</span>
+                                        <svg data-lucide="palette" width="15" height="15" style="color:var(--primary);"></svg>
+                                        <span>Colors & Highlights</span>
                                     </div>
                                     <div class="accordion-header-right">
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
+                                        <svg data-lucide="chevron-down" width="14" height="14" class="accordion-arrow"></svg>
                                     </div>
                                 </div>
                                 <div class="accordion-body">
-                                    <!-- Primary Text Color -->
+                                    <!-- Base Text Color -->
                                     <div class="setting-row">
                                         <span class="setting-label">Text Color</span>
                                         <div class="color-picker-wrap">
-                                            <input type="color" id="textColorPicker" value="#FFFFFF"
-                                                class="color-swatch-input">
+                                            <input type="color" id="textColorPicker" value="#FFFFFF" class="color-swatch-input">
                                             <span class="color-hex-text" id="textColorHex">#FFFFFF</span>
                                         </div>
                                     </div>
@@ -516,31 +693,63 @@
                                     <div class="setting-row" id="accordionKaraoke">
                                         <span class="setting-label">Karaoke Accent</span>
                                         <div class="color-picker-wrap">
-                                            <input type="color" id="activeWordColorPicker" value="#10B981"
-                                                class="color-swatch-input">
-                                            <span class="color-hex-text" id="activeWordColorHex"
-                                                style="color:var(--primary); font-weight:700;">#10B981</span>
+                                            <input type="color" id="activeWordColorPicker" value="#10B981" class="color-swatch-input">
+                                            <span class="color-hex-text" id="activeWordColorHex" style="color:var(--primary); font-weight:700;">#10B981</span>
                                         </div>
                                     </div>
 
-                                    <!-- Word Pill Box Color (Active Word Pill Animation) -->
-                                    <div class="setting-row" id="rowWordPillColor">
-                                        <span class="setting-label">Word Pill Accent</span>
-                                        <div class="color-picker-wrap">
-                                            <input type="color" id="wordBoxColorPicker" value="#10B981"
-                                                class="color-swatch-input">
-                                            <span class="color-hex-text" id="wordBoxColorHex"
-                                                style="color:var(--primary); font-weight:700;">#10B981</span>
-                                        </div>
-                                    </div>
-
-                                    <!-- Text Opacity -->
+                                    <!-- Inactive Word Color & Inactive Opacity % -->
                                     <div class="setting-row">
-                                        <span class="setting-label">Opacity</span>
+                                        <span class="setting-label">Inactive Word Color</span>
+                                        <div class="color-picker-wrap">
+                                            <input type="color" id="inactiveWordColorPicker" value="#9CA3AF" class="color-swatch-input">
+                                            <span class="color-hex-text" id="inactiveWordColorHex">#9CA3AF</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="setting-row">
+                                        <span class="setting-label">Inactive Opacity</span>
                                         <div class="slider-control">
-                                            <input type="range" id="textOpacityRange" class="emerald-range-slider"
-                                                min="20" max="100" value="100">
+                                            <input type="range" id="inactiveWordOpacityRange" class="emerald-range-slider" min="0" max="100" value="100">
+                                            <span class="value-badge"><span id="inactiveWordOpacityDisplay">100</span>%</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Text Overall Opacity -->
+                                    <div class="setting-row">
+                                        <span class="setting-label">Base Opacity</span>
+                                        <div class="slider-control">
+                                            <input type="range" id="textOpacityRange" class="emerald-range-slider" min="20" max="100" value="100">
                                             <span class="value-badge"><span id="textOpacityDisplay">100</span>%</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Multi-Color Gradient Fill (2-stop linear) -->
+                                    <div class="setting-subheader" style="margin-top:12px; display:flex; align-items:center; justify-content:space-between;">
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            <svg data-lucide="blend" width="13" height="13" style="color:#F59E0B;"></svg>
+                                            <span style="font-size:12px; font-weight:700; color:#FFFFFF;">Multi-Color Gradient Fill</span>
+                                        </div>
+                                        <label class="toggle-switch-sm">
+                                            <input type="checkbox" id="gradientFillToggle">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div id="gradientControlsGroup" style="display:none; flex-direction:column; gap:8px; margin-top:8px; padding:10px; background:var(--surface-2, #181A1F); border-radius:8px; border:1px solid #2A2D37;">
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Gradient Colors</span>
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <input type="color" id="gradStartColorPicker" value="#F59E0B" class="color-swatch-input" title="Start Color">
+                                                <span style="color:#9CA3AF; font-size:11px;">→</span>
+                                                <input type="color" id="gradEndColorPicker" value="#EF4444" class="color-swatch-input" title="End Color">
+                                            </div>
+                                        </div>
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Angle</span>
+                                            <div class="slider-control">
+                                                <input type="range" id="gradAngleRange" class="emerald-range-slider" min="0" max="360" step="5" value="90">
+                                                <span class="value-badge"><span id="gradAngleDisplay">90</span>°</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -550,54 +759,56 @@
                             <div class="accordion-group" id="accordionStroke">
                                 <div class="accordion-header" data-target="accordionStroke">
                                     <div class="accordion-header-left">
-                                        <svg data-lucide="square" width="15" height="15"
-                                            style="color:var(--primary);"></svg>
+                                        <svg data-lucide="square" width="15" height="15" style="color:var(--primary);"></svg>
                                         <span>Border & Stroke</span>
                                     </div>
                                     <div class="accordion-header-right">
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
+                                        <svg data-lucide="chevron-down" width="14" height="14" class="accordion-arrow"></svg>
                                     </div>
                                 </div>
                                 <div class="accordion-body">
+                                    <div class="setting-subheader" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                                        <span>Enable Stroke / Outline</span>
+                                        <label class="toggle-switch-sm">
+                                            <input type="checkbox" id="strokeToggle" checked>
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+
                                     <!-- Stroke Color -->
                                     <div class="setting-row">
                                         <span class="setting-label">Stroke Color</span>
                                         <div class="color-picker-wrap">
-                                            <input type="color" id="strokeColorPicker" value="#000000"
-                                                class="color-swatch-input">
+                                            <input type="color" id="strokeColorPicker" value="#000000" class="color-swatch-input">
                                             <span class="color-hex-text" id="strokeColorHex">#000000</span>
                                         </div>
                                     </div>
 
-                                    <!-- Stroke Width -->
+                                    <!-- Stroke Width (0px to 20px) -->
                                     <div class="setting-row">
                                         <span class="setting-label">Stroke Width</span>
                                         <div class="slider-control">
-                                            <input type="range" id="strokeWidthRange" class="emerald-range-slider"
-                                                min="0" max="12" value="3">
+                                            <input type="range" id="strokeWidthRange" class="emerald-range-slider" min="0" max="20" value="3">
                                             <span class="value-badge"><span id="strokeWidthDisplay">3</span>px</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- ACCORDION 5: SHADOW & GLOW -->
+                            <!-- ACCORDION 5: SHADOW, NEON GLOW & 3D EXTRUSION -->
                             <div class="accordion-group" id="accordionShadow">
                                 <div class="accordion-header" data-target="accordionShadow">
                                     <div class="accordion-header-left">
-                                        <svg data-lucide="sun" width="15" height="15"
-                                            style="color:var(--primary);"></svg>
-                                        <span>Shadow & Glow</span>
+                                        <svg data-lucide="sun" width="15" height="15" style="color:var(--primary);"></svg>
+                                        <span>Shadow, Glow & 3D</span>
                                     </div>
                                     <div class="accordion-header-right">
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
+                                        <svg data-lucide="chevron-down" width="14" height="14" class="accordion-arrow"></svg>
                                     </div>
                                 </div>
                                 <div class="accordion-body">
                                     <!-- Drop Shadow -->
-                                    <div class="setting-subheader">
+                                    <div class="setting-subheader" style="display:flex; align-items:center; justify-content:space-between;">
                                         <span>Drop Shadow</span>
                                         <label class="toggle-switch-sm">
                                             <input type="checkbox" id="shadowToggle" checked>
@@ -607,29 +818,33 @@
                                     <div class="setting-row">
                                         <span class="setting-label">Shadow Color</span>
                                         <div class="color-picker-wrap">
-                                            <input type="color" id="shadowColorPicker" value="#000000"
-                                                class="color-swatch-input">
+                                            <input type="color" id="shadowColorPicker" value="#000000" class="color-swatch-input">
+                                        </div>
+                                    </div>
+                                    <div class="setting-row">
+                                        <span class="setting-label">Offset X</span>
+                                        <div class="slider-control">
+                                            <input type="range" id="shadowXRange" class="emerald-range-slider" min="-20" max="20" value="0">
+                                            <span class="value-badge"><span id="shadowXDisplay">0</span>px</span>
+                                        </div>
+                                    </div>
+                                    <div class="setting-row">
+                                        <span class="setting-label">Offset Y</span>
+                                        <div class="slider-control">
+                                            <input type="range" id="shadowYRange" class="emerald-range-slider" min="-20" max="20" value="3">
+                                            <span class="value-badge"><span id="shadowYDisplay">3</span>px</span>
                                         </div>
                                     </div>
                                     <div class="setting-row">
                                         <span class="setting-label">Shadow Blur</span>
                                         <div class="slider-control">
-                                            <input type="range" id="shadowBlurRange" class="emerald-range-slider"
-                                                min="0" max="24" value="6">
-                                            <span class="value-badge"><span id="shadowBlurDisplay">6</span>px</span>
-                                        </div>
-                                    </div>
-                                    <div class="setting-row">
-                                        <span class="setting-label">Vertical Offset</span>
-                                        <div class="slider-control">
-                                            <input type="range" id="shadowYRange" class="emerald-range-slider" min="0"
-                                                max="16" value="2">
-                                            <span class="value-badge"><span id="shadowYDisplay">2</span>px</span>
+                                            <input type="range" id="shadowBlurRange" class="emerald-range-slider" min="0" max="40" value="8">
+                                            <span class="value-badge"><span id="shadowBlurDisplay">8</span>px</span>
                                         </div>
                                     </div>
 
                                     <!-- Neon Glow -->
-                                    <div class="setting-subheader" id="accordionGlow" style="margin-top:12px;">
+                                    <div class="setting-subheader" id="accordionGlow" style="margin-top:14px; display:flex; align-items:center; justify-content:space-between;">
                                         <span>Neon Glow</span>
                                         <label class="toggle-switch-sm">
                                             <input type="checkbox" id="glowToggle">
@@ -639,36 +854,108 @@
                                     <div class="setting-row">
                                         <span class="setting-label">Glow Color</span>
                                         <div class="color-picker-wrap">
-                                            <input type="color" id="glowColorPicker" value="#10B981"
-                                                class="color-swatch-input">
+                                            <input type="color" id="glowColorPicker" value="#10B981" class="color-swatch-input">
                                         </div>
                                     </div>
                                     <div class="setting-row">
-                                        <span class="setting-label">Glow Intensity</span>
+                                        <span class="setting-label">Glow Radius</span>
                                         <div class="slider-control">
-                                            <input type="range" id="glowIntensityRange" class="emerald-range-slider"
-                                                min="0" max="36" value="12">
-                                            <span class="value-badge"><span id="glowIntensityDisplay">12</span></span>
+                                            <input type="range" id="glowBlurRange" class="emerald-range-slider" min="0" max="50" value="14">
+                                            <span class="value-badge"><span id="glowBlurDisplay">14</span>px</span>
+                                        </div>
+                                    </div>
+                                    <div class="setting-row">
+                                        <span class="setting-label">Glow Spread</span>
+                                        <div class="slider-control">
+                                            <input type="range" id="glowSpreadRange" class="emerald-range-slider" min="0" max="30" value="4">
+                                            <span class="value-badge"><span id="glowSpreadDisplay">4</span>px</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- 3D Extrusion Shadow -->
+                                    <div class="setting-subheader" style="margin-top:14px; display:flex; align-items:center; justify-content:space-between;">
+                                        <span>3D Extrusion Shadow</span>
+                                        <label class="toggle-switch-sm">
+                                            <input type="checkbox" id="threeDShadowToggle">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div id="threeDShadowControls" style="display:none; flex-direction:column; gap:8px; margin-top:8px; padding:10px; background:var(--surface-2, #181A1F); border-radius:8px; border:1px solid #2A2D37;">
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Extrusion Depth</span>
+                                            <div class="slider-control">
+                                                <input type="range" id="threeDDepthRange" class="emerald-range-slider" min="1" max="12" value="4">
+                                                <span class="value-badge"><span id="threeDDepthDisplay">4</span>px</span>
+                                            </div>
+                                        </div>
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Shadow Color</span>
+                                            <div class="color-picker-wrap">
+                                                <input type="color" id="threeDColorPicker" value="#000000" class="color-swatch-input">
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- ACCORDION 6: BACKGROUND BOX & LAYOUT -->
+                            <!-- ACCORDION 6: WORD PILL ACCENT & BACKGROUND BOX -->
                             <div class="accordion-group" id="accordionBackground">
                                 <div class="accordion-header" data-target="accordionBackground">
                                     <div class="accordion-header-left">
-                                        <svg data-lucide="layout-template" width="15" height="15"
-                                            style="color:var(--primary);"></svg>
-                                        <span>Background & Box</span>
+                                        <svg data-lucide="layout-template" width="15" height="15" style="color:var(--primary);"></svg>
+                                        <span>Word Pill & Background</span>
                                     </div>
                                     <div class="accordion-header-right">
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
+                                        <svg data-lucide="chevron-down" width="14" height="14" class="accordion-arrow"></svg>
                                     </div>
                                 </div>
                                 <div class="accordion-body">
-                                    <!-- Background Mode -->
+                                    <!-- Word Pill Background Toggle & Controls -->
+                                    <div class="setting-subheader" style="display:flex; align-items:center; justify-content:space-between;">
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            <svg data-lucide="tag" width="13" height="13" style="color:var(--primary);"></svg>
+                                            <span style="font-size:12px; font-weight:700; color:#FFFFFF;">Word Pill Background</span>
+                                        </div>
+                                        <label class="toggle-switch-sm">
+                                            <input type="checkbox" id="wordPillToggle">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div id="wordPillControlsGroup" style="display:none; flex-direction:column; gap:8px; margin-top:8px; padding:10px; background:var(--surface-2, #181A1F); border-radius:8px; border:1px solid #2A2D37;">
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Pill Color</span>
+                                            <div class="color-picker-wrap">
+                                                <input type="color" id="wordBoxColorPicker" value="#10B981" class="color-swatch-input">
+                                                <span class="color-hex-text" id="wordBoxColorHex" style="color:var(--primary); font-weight:700;">#10B981</span>
+                                            </div>
+                                        </div>
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Corner Radius</span>
+                                            <div class="slider-control">
+                                                <input type="range" id="pillRadiusRange" class="emerald-range-slider" min="0" max="30" value="8">
+                                                <span class="value-badge"><span id="pillRadiusDisplay">8</span>px</span>
+                                            </div>
+                                        </div>
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Padding X</span>
+                                            <div class="slider-control">
+                                                <input type="range" id="pillPaddingXRange" class="emerald-range-slider" min="0" max="30" value="12">
+                                                <span class="value-badge"><span id="pillPaddingXDisplay">12</span>px</span>
+                                            </div>
+                                        </div>
+                                        <div class="setting-row" style="margin:0;">
+                                            <span class="setting-label">Padding Y</span>
+                                            <div class="slider-control">
+                                                <input type="range" id="pillPaddingYRange" class="emerald-range-slider" min="0" max="20" value="4">
+                                                <span class="value-badge"><span id="pillPaddingYDisplay">4</span>px</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Full Line Background Box -->
+                                    <div class="setting-subheader" style="margin-top:14px;">
+                                        <span>Full Line Box Mode</span>
+                                    </div>
                                     <div class="setting-row">
                                         <span class="setting-label">Box Mode</span>
                                         <select id="bgModeSelect" class="setting-select">
@@ -678,102 +965,96 @@
                                             <option value="highlight">Word Highlight Pill</option>
                                         </select>
                                     </div>
-
-                                    <!-- Box Color -->
                                     <div class="setting-row">
                                         <span class="setting-label">Box Color</span>
                                         <div class="color-picker-wrap">
-                                            <input type="color" id="bgColorPicker" value="#000000"
-                                                class="color-swatch-input">
+                                            <input type="color" id="bgColorPicker" value="#000000" class="color-swatch-input">
                                         </div>
                                     </div>
-
-                                    <!-- Box Opacity -->
                                     <div class="setting-row">
                                         <span class="setting-label">Box Opacity</span>
                                         <div class="slider-control">
-                                            <input type="range" id="bgOpacityRange" class="emerald-range-slider" min="0"
-                                                max="100" value="0">
+                                            <input type="range" id="bgOpacityRange" class="emerald-range-slider" min="0" max="100" value="0">
                                             <span class="value-badge"><span id="bgOpacityDisplay">0</span>%</span>
                                         </div>
                                     </div>
-
-                                    <!-- Padding -->
                                     <div class="setting-row">
-                                        <span class="setting-label">Padding</span>
+                                        <span class="setting-label">Box Corner Radius</span>
                                         <div class="slider-control">
-                                            <input type="range" id="bgPaddingRange" class="emerald-range-slider" min="4"
-                                                max="24" value="10">
-                                            <span class="value-badge"><span id="bgPaddingDisplay">10</span>px</span>
+                                            <input type="range" id="bgRadiusRange" class="emerald-range-slider" min="0" max="30" value="8">
+                                            <span class="value-badge"><span id="bgRadiusDisplay">8</span>px</span>
                                         </div>
                                     </div>
-
-                                    <!-- Corner Radius -->
                                     <div class="setting-row">
-                                        <span class="setting-label">Corner Radius</span>
+                                        <span class="setting-label">Box Padding</span>
                                         <div class="slider-control">
-                                            <input type="range" id="bgRadiusRange" class="emerald-range-slider" min="0"
-                                                max="30" value="8">
-                                            <span class="value-badge"><span id="bgRadiusDisplay">8</span>px</span>
+                                            <input type="range" id="bgPaddingRange" class="emerald-range-slider" min="4" max="24" value="10">
+                                            <span class="value-badge"><span id="bgPaddingDisplay">10</span>px</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- ACCORDION 7: ANIMATION & TEXT CASE -->
+                            <!-- ACCORDION 7: ANIMATION & MOTION TIMING -->
                             <div class="accordion-group" id="accordionAnimation">
                                 <div class="accordion-header" data-target="accordionAnimation">
                                     <div class="accordion-header-left">
-                                        <svg data-lucide="play-circle" width="15" height="15"
-                                            style="color:var(--primary);"></svg>
-                                        <span>Animation & Case</span>
+                                        <svg data-lucide="play-circle" width="15" height="15" style="color:var(--primary);"></svg>
+                                        <span>Animation & Timing</span>
                                     </div>
                                     <div class="accordion-header-right">
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
+                                        <svg data-lucide="chevron-down" width="14" height="14" class="accordion-arrow"></svg>
                                     </div>
                                 </div>
                                 <div class="accordion-body">
-                                    <!-- Entry Animation -->
+                                    <!-- Preset Animation Type Selector (All 12 Core Preset Types) -->
                                     <div class="setting-row">
-                                        <span class="setting-label">Animation</span>
+                                        <span class="setting-label">Animation Type</span>
                                         <select id="animationTypeSelect" class="setting-select">
-                                            <option value="color_karaoke" selected>✨ Color Karaoke (Sweep)</option>
-                                            <option value="smooth_fade">🌊 Smooth Fade (Subtle Focus)</option>
-                                            <option value="soft_pop">💥 Soft Pop (Gentle Bounce)</option>
-                                            <option value="active_word_pill">💊 Active Word Pill (Box Highlight)
-                                            </option>
-                                            <option value="slide_up">⬆️ Slide Up (Kinetic Rise)</option>
-                                            <option value="slide_down">⬇️ Slide Down (Top Drop)</option>
-                                            <option value="typewriter">⌨️ Typewriter (Crisp Cut)</option>
-                                            <option value="emphasis_scale">🎯 Emphasis Scale (Punch)</option>
-                                            <option value="word_highlight">🖍️ Word Highlight (Gaze Focus)</option>
-                                            <option value="sentence_fade">🌫️ Sentence Fade (Clean Flow)</option>
-                                            <option value="none">⏹️ None (Static / Clean)</option>
+                                            <option value="pop-in-spring" selected>💥 Pop-in Spring (Dynamic Bounce)</option>
+                                            <option value="slam-zoom">🎯 Slam Zoom (Punch)</option>
+                                            <option value="pop-in">⚡ Pop In (Punch In)</option>
+                                            <option value="zoom-in">🔍 Zoom In</option>
+                                            <option value="word-pill-slide">💊 Word Pill Slide</option>
+                                            <option value="elastic-bounce">🎾 Elastic Bounce (Snappy)</option>
+                                            <option value="karaoke-fill">🎤 Karaoke Fill (Word Sweep)</option>
+                                            <option value="blur-fade-in">🌫️ Blur Fade In</option>
+                                            <option value="fade">🌊 Smooth Fade</option>
+                                            <option value="marker-wipe">🖍️ Marker Wipe</option>
+                                            <option value="typewriter">⌨️ Typewriter</option>
+                                            <option value="glitch-jitter">⚡ Glitch Jitter</option>
+                                            <option value="skew-pop">📐 Skew Pop</option>
+                                            <option value="stagger-up">⬆️ Stagger Up (Kinetic)</option>
+                                            <option value="none">⏹️ None (Clean Static)</option>
                                         </select>
                                     </div>
 
-                                    <!-- Animation Speed -->
+                                    <!-- Animation Speed / Duration Slider (0.15s to 1.5s) -->
                                     <div class="setting-row" id="rowAnimationSpeed">
-                                        <span class="setting-label">Motion Speed</span>
+                                        <span class="setting-label">Duration / Speed</span>
                                         <div class="slider-control">
-                                            <input type="range" id="animationSpeedRange" class="emerald-range-slider"
-                                                min="0.5" max="2.0" step="0.1" value="1.0">
-                                            <span class="value-badge"><span
-                                                    id="animationSpeedDisplay">1.0</span>x</span>
+                                            <input type="range" id="animDurationRange" class="emerald-range-slider" min="0.15" max="1.50" step="0.05" value="0.35">
+                                            <span class="value-badge"><span id="animDurationDisplay">0.35</span>s</span>
                                         </div>
                                     </div>
 
-                                    <!-- Casing -->
+                                    <!-- Animation Easing -->
+                                    <div class="setting-row">
+                                        <span class="setting-label">Easing Curve</span>
+                                        <select id="animEasingSelect" class="setting-select">
+                                            <option value="spring" selected>Spring (Snappy Elastic)</option>
+                                            <option value="ease-out">Ease-Out (Smooth Decelerate)</option>
+                                            <option value="linear">Linear (Uniform Speed)</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- Casing Buttons -->
                                     <div class="setting-row">
                                         <span class="setting-label">Text Case</span>
                                         <div class="button-group-segment">
-                                            <button type="button" class="segment-btn active" id="caseUpperBtn"
-                                                data-case="uppercase">UPPER</button>
-                                            <button type="button" class="segment-btn" id="caseTitleBtn"
-                                                data-case="capitalize">Title</button>
-                                            <button type="button" class="segment-btn" id="caseNormalBtn"
-                                                data-case="normal">Normal</button>
+                                            <button type="button" class="segment-btn active" id="caseUpperBtn" data-case="uppercase">UPPER</button>
+                                            <button type="button" class="segment-btn" id="caseTitleBtn" data-case="capitalize">Title</button>
+                                            <button type="button" class="segment-btn" id="caseNormalBtn" data-case="normal">Normal</button>
                                         </div>
                                     </div>
                                 </div>
@@ -958,68 +1239,114 @@
                                 </div>
                             </div>
 
-                            <!-- ACCORDION 11: B-ROLL OVERLAYS -->
-                            <div class="accordion-group" id="accordionBRoll">
-                                <div class="accordion-header" data-target="accordionBRoll">
-                                    <div class="accordion-header-left">
-                                        <svg data-lucide="film" width="15" height="15" style="color:#A855F7;"></svg>
-                                        <span>B-Roll Cutaway Overlay</span>
-                                    </div>
-                                    <div class="accordion-header-right">
-                                        <svg data-lucide="chevron-down" width="14" height="14"
-                                            class="accordion-arrow"></svg>
-                                    </div>
+                        </div>
+                    </section>
+
+                    <!-- UNIFIED COLUMN: CAPTION TRANSCRIPT EDITOR (DYNAMIC TOGGLE) -->
+                    <section class="workspace-panel panel-transcript-editor" id="colTranscriptEditor" style="display:none;">
+                        <!-- Panel Header -->
+                        <div class="panel-header transcript-header">
+                            <div class="panel-header-title">
+                                <svg data-lucide="file-text" width="16" height="16" style="color:var(--primary);"></svg>
+                                <span>Transcript Editor</span>
+                                <span class="panel-badge" id="transcriptCountBadge">0 Segments</span>
+                            </div>
+                            <div class="panel-header-actions" style="display:flex; align-items:center; gap:8px;">
+                                <!-- Find & Replace Toggle -->
+                                <button type="button" class="btn btn-ghost btn-xs" id="toggleSearchReplaceBtn" title="Find & Replace">
+                                    <svg data-lucide="search" width="13" height="13"></svg>
+                                    <span>Find & Replace</span>
+                                </button>
+                                <!-- Add Line Button -->
+                                <button type="button" class="btn btn-primary btn-xs" id="addTranscriptLineBtn" title="Add New Caption Segment">
+                                    <svg data-lucide="plus" width="13" height="13"></svg>
+                                    <span>Add Line</span>
+                                </button>
+                                <!-- Back to Styling & Presets Toggle -->
+                                <button type="button" class="btn btn-secondary btn-xs" id="backToPresetsBtn" title="Switch back to Presets & Styling">
+                                    <svg data-lucide="sliders-horizontal" width="13" height="13" style="color:var(--primary);"></svg>
+                                    <span>Edit Style & Presets</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Collapsible Search / Find & Replace Bar -->
+                        <div class="transcript-search-bar" id="transcriptSearchReplaceBar" style="display:none;">
+                            <div class="search-input-group">
+                                <div class="input-icon-wrap">
+                                    <svg data-lucide="search" width="13" height="13"></svg>
+                                    <input type="text" id="transcriptFindInput" placeholder="Find text..." autocomplete="off">
                                 </div>
-                                <div class="accordion-body">
-                                    <div class="setting-subheader">
-                                        <span>Enable B-Roll Clip</span>
-                                        <label class="toggle-switch-sm">
-                                            <input type="checkbox" id="brollToggle">
-                                            <span class="toggle-slider"></span>
-                                        </label>
-                                    </div>
-                                    <div class="setting-row">
-                                        <span class="setting-label">Upload Clip</span>
-                                        <div style="display:flex; align-items:center; gap:8px; width:60%;">
-                                            <input type="file" id="brollFileInput"
-                                                accept="video/mp4,video/quicktime,video/webm,image/*"
-                                                style="display:none;">
-                                            <button type="button" class="btn btn-secondary btn-xs" id="brollUploadBtn"
-                                                style="flex:1;">
-                                                <svg data-lucide="upload" width="12" height="12"></svg>
-                                                <span>Choose Video / Pic</span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="setting-row" id="brollPreviewRow" style="display:none;">
-                                        <span class="setting-label">Attached Clip</span>
-                                        <div style="display:flex; align-items:center; gap:8px;">
-                                            <span id="brollNameBadge"
-                                                style="font-size:11px; color:#38BDF8; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">clip.mp4</span>
-                                            <button type="button" class="btn btn-danger btn-xs"
-                                                id="brollRemoveBtn">✕</button>
-                                        </div>
-                                    </div>
-                                    <div class="setting-row">
-                                        <span class="setting-label">Overlay Style</span>
-                                        <select id="brollModeSelect" class="setting-select">
-                                            <option value="cutaway" selected>Fullscreen Cutaway</option>
-                                            <option value="pip">Picture-in-Picture (PiP Corner)</option>
-                                        </select>
-                                    </div>
-                                    <div class="setting-row">
-                                        <span class="setting-label">Start Time (sec)</span>
-                                        <input type="number" id="brollStartInput" min="0" step="0.5" value="2.0"
-                                            class="form-control input-sm"
-                                            style="width:70px; padding:4px 8px; font-size:12px; border-radius:6px; background:var(--surface-2); border:1px solid var(--border); color:#fff;">
-                                    </div>
-                                    <div class="setting-row">
-                                        <span class="setting-label">Duration (sec)</span>
-                                        <input type="number" id="brollDurationInput" min="0.5" max="30" step="0.5"
-                                            value="3.0" class="form-control input-sm"
-                                            style="width:70px; padding:4px 8px; font-size:12px; border-radius:6px; background:var(--surface-2); border:1px solid var(--border); color:#fff;">
-                                    </div>
+                                <div class="input-icon-wrap">
+                                    <svg data-lucide="replace" width="13" height="13"></svg>
+                                    <input type="text" id="transcriptReplaceInput" placeholder="Replace with..." autocomplete="off">
                                 </div>
+                            </div>
+                            <div class="search-action-group">
+                                <span class="search-count-pill" id="transcriptSearchCountPill">0 matches</span>
+                                <button type="button" class="btn btn-secondary btn-xs" id="replaceNextBtn">Replace</button>
+                                <button type="button" class="btn btn-primary btn-xs" id="replaceAllBtn">Replace All</button>
+                                <button type="button" class="btn btn-ghost btn-xs" id="closeSearchBarBtn" title="Close Search">✕</button>
+                            </div>
+                        </div>
+
+                        <!-- Live Generation State Panel (Progress Indicator inside Panel) -->
+                        <div class="transcript-gen-progress-panel" id="transcriptGenProgressPanel" style="display:none;">
+                            <div class="gen-progress-inner">
+                                <div class="gen-pulse-spinner">
+                                    <div class="spinner-ring"></div>
+                                    <svg data-lucide="sparkles" width="22" height="22" style="color:var(--primary);"></svg>
+                                </div>
+                                <h4 class="gen-progress-title" id="transcriptGenTitle">Transcribing Audio with Whisper AI...</h4>
+                                <p class="gen-progress-subtitle" id="transcriptGenSubtitle">Generating timestamp-accurate captions and aligning words to speech.</p>
+                                <div class="gen-progress-track">
+                                    <div class="gen-progress-bar-fill" id="transcriptGenProgressBar"></div>
+                                </div>
+                                <div class="gen-progress-footer">
+                                    <span class="gen-status-text" id="transcriptGenStatusText">Detecting speech patterns...</span>
+                                    <span class="gen-time-badge">⚡ Live Sync</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Empty State (When no captions loaded and not generating) -->
+                        <div class="transcript-empty-state" id="transcriptEmptyState" style="display:none;">
+                            <div class="empty-state-icon">
+                                <svg data-lucide="file-text" width="40" height="40" style="color:var(--text-muted);"></svg>
+                            </div>
+                            <h4>No Captions Available Yet</h4>
+                            <p>Generate captions using Whisper AI or import an SRT/VTT file to start editing.</p>
+                            <div class="empty-state-actions">
+                                <button type="button" class="btn btn-primary btn-sm" id="emptyGenCaptionsBtn">
+                                    <svg data-lucide="sparkles" width="14" height="14"></svg>
+                                    <span>Generate AI Captions</span>
+                                </button>
+                                <button type="button" class="btn btn-secondary btn-sm" id="emptyImportCaptionsBtn">
+                                    <svg data-lucide="file-up" width="14" height="14"></svg>
+                                    <span>Import SRT / VTT</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Scrollable Timestamped Transcript Cards List -->
+                        <div class="transcript-cards-scroll-container" id="transcriptCardsContainer">
+                            <!-- Injected dynamically by JS -->
+                        </div>
+
+                        <!-- Transcript Bottom Helper Bar -->
+                        <div class="transcript-bottom-toolbar" id="transcriptBottomToolbar">
+                            <div class="toolbar-info">
+                                <span class="info-tip">💡 Click card to seek video • Edit text inline for real-time preview</span>
+                            </div>
+                            <div class="toolbar-actions" style="display:flex; align-items:center; gap:8px;">
+                                <button type="button" class="btn btn-ghost btn-xs" id="transcriptRegenBtn" title="Regenerate Captions">
+                                    <svg data-lucide="refresh-cw" width="12" height="12"></svg>
+                                    <span>Regenerate</span>
+                                </button>
+                                <button type="button" class="btn btn-ghost btn-xs" id="transcriptExportSrtBtn" title="Download Subtitles">
+                                    <svg data-lucide="download" width="12" height="12"></svg>
+                                    <span>Export SRT</span>
+                                </button>
                             </div>
                         </div>
                     </section>
@@ -1207,10 +1534,14 @@
                 </div>
 
                 <!-- Export Progress Panel -->
-                <div class="modal-progress-panel" id="exportProgressPanel" style="display:none;">
-                    <div class="modal-progress-spinner" id="exportProgressSpinner"></div>
-                    <div class="modal-progress-text" id="exportStatusText">Rendering video with burned captions via
-                        FFmpeg...</div>
+                <div class="modal-progress-panel" id="exportProgressPanel" style="display:none; flex-direction:column; align-items:center; width:100%;">
+                    <div style="display:flex; align-items:center; gap:10px; width:100%; justify-content:center;">
+                        <div class="modal-progress-spinner" id="exportProgressSpinner"></div>
+                        <div class="modal-progress-text" id="exportStatusText">Rendering video with burned captions via FFmpeg...</div>
+                    </div>
+                    <div class="export-progress-bar-wrap" style="width:100%; height:8px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden; margin-top:10px;">
+                        <div id="exportProgressBar" style="width:0%; height:100%; background:var(--primary, #10B981); transition:width 0.2s ease;"></div>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer modal-footer-between">
@@ -1240,8 +1571,12 @@
 
     <!-- Lucide Icons Library -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Unified Canvas Caption Renderer (WYSIWYG 1080x1920 & Export) -->
+    <script src="{{ url_for('static', filename='js/caption_studio/captionCanvasRenderer.js') }}?v=3.0"></script>
+    <!-- 50 Presets Library -->
+    <script src="{{ url_for('static', filename='js/caption_studio/captionPresets.js') }}?v=3.0"></script>
     <!-- Dedicated Caption Studio JavaScript -->
-    <script src="{{ url_for('static', filename='js/caption_studio/caption_studio.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/caption_studio/caption_studio.js') }}?v=3.0"></script>
 </body>
 
 </html>

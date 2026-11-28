@@ -27,6 +27,11 @@
         captions: [],
         activeCategory: 'all',
         activePresetId: null, // Clean initial state: no preset selected until chosen
+        activeViewMode: 'presets_styling', // 'presets_styling' | 'transcript_editor'
+        activeSegmentIdx: -1,
+        fontsCatalog: [],
+        activeFontFilter: 'all',
+        fontSearchQuery: '',
         viralEnhancements: {
             watermark: {
                 enabled: false,
@@ -50,51 +55,83 @@
                 sound_type: 'whoosh',
                 trigger_cue: 'major',
                 volume: 70
-            },
-            b_rolls: [
-                {
-                    enabled: false,
-                    file_path: '',
-                    file_url: '',
-                    file_name: '',
-                    mode: 'cutaway',
-                    start_time: 2.0,
-                    duration: 3.0
-                }
-            ]
+            }
         }
     };
 
     const activeStyle = {
         fontFamily: 'Montserrat',
-        fontWeight: '900',
-        fontSize: 38,
+        accentFontFamily: 'Montserrat',
+        fontWeight: '800',
+        fontSize: 42,
+        isItalic: false,
+        isUppercase: true,
         letterSpacing: 0,
         lineHeight: 1.2,
+        visualHierarchy: false, // 2-line visual hierarchy (line 1 setup 75%, line 2 punch 100%)
+
+        // Location & Anchor
+        quickAnchor: 'bottom', // 'top' | 'middle' | 'bottom' | 'custom'
+        posYPercent: 82,
+        posXPercent: 50,
+        tiltRotation: 0, // -25deg to +25deg
+        maxLines: '2', // '1' | '2' | '3' | 'auto'
+        textAlign: 'center',  // left | center | right
+        scale: 100,
+
+        // Colors & Highlights
         textColor: '#FFFFFF',
-        activeWordColor: '#22C55E',
+        activeWordColor: '#10B981',
+        inactiveWordColor: '#9CA3AF',
+        inactiveWordOpacity: 100, // 0 to 100%
         textOpacity: 100,
         textCase: 'uppercase', // uppercase | capitalize | normal
-        textAlign: 'center',  // left | center | right
-        posYPercent: 80,
-        posXPercent: 50,
-        scale: 100,
+
+        // Multi-Color Gradient Fill
+        gradientEnabled: false,
+        gradStartColor: '#F59E0B',
+        gradEndColor: '#EF4444',
+        gradAngle: 90,
+
+        // Border & Stroke
         strokeEnabled: true,
         strokeColor: '#000000',
-        strokeWidth: 3.5,
+        strokeWidth: 3,
+
+        // Shadow & Glow
         shadowEnabled: true,
         shadowColor: '#000000',
-        shadowBlur: 8,
+        shadowX: 0,
         shadowY: 3,
+        shadowBlur: 8,
         glowEnabled: false,
         glowColor: '#10B981',
-        glowIntensity: 12,
+        glowBlur: 14,
+        glowSpread: 4,
+
+        // 3D Extrusion Shadow
+        threeDShadowEnabled: false,
+        threeDDepth: 4,
+        threeDColor: '#000000',
+
+        // Word Pill Background Accent
+        wordPillEnabled: false,
+        wordPillColor: '#10B981',
+        wordPillRadius: 8,
+        wordPillPaddingX: 12,
+        wordPillPaddingY: 4,
+
+        // Full Line Background Box
         bgMode: 'none', // none | solid | semi | highlight
         bgColor: '#000000',
         bgOpacity: 0,
-        bgPadding: 8,
-        bgRadius: 6,
-        animation: 'pop',
+        bgPadding: 10,
+        bgRadius: 8,
+
+        // Animation Controls
+        animation: 'popInSpring', // popInSpring, glowPulse, slideUpStagger, zoomSlam, flip3DRotation, letterStagger, elasticBounce, typeWriter, waveFloat, shakeImpact, color_karaoke, none
+        animDuration: 0.35, // 0.15s to 1.5s
+        animEasing: 'spring', // spring, ease-out, linear
     };
 
     // =========================================================================
@@ -194,9 +231,9 @@
     }
 
     // =========================================================================
-    // 3. ULTRA HIGH-QUALITY CINEMATIC MASTER & CREATOR GRADE PRESETS
+    // 3. ULTRA HIGH-QUALITY CINEMATIC MASTER & CREATOR GRADE PRESETS (ALL 50 PRESETS)
     // =========================================================================
-    const PRESETS = [
+    const PRESETS = (typeof window !== 'undefined' && Array.isArray(window.CAPTION_50_PRESETS)) ? window.CAPTION_50_PRESETS : [
         {
                 "id": "cinematic_creator",
                 "name": "Cinematic Creator",
@@ -1152,6 +1189,7 @@
         initSettingsFormSync();
         initCaptionImport();
         initGenerateCaptionsModal();
+        initTranscriptEditorSystem();
         initCustomPresetsSystem();
         initExportModal();
         initUndoRedo();
@@ -1212,6 +1250,35 @@
             captionContextData: document.getElementById('captionContextData'),
             toastContainer: document.getElementById('toastContainer'),
 
+            // Transcript Editor Elements
+            colPresets: document.getElementById('colPresets'),
+            colSettings: document.getElementById('colSettings'),
+            colTranscriptEditor: document.getElementById('colTranscriptEditor'),
+            openTranscriptFromPresetsBtn: document.getElementById('openTranscriptFromPresetsBtn'),
+            openTranscriptFromSettingsBtn: document.getElementById('openTranscriptFromSettingsBtn'),
+            backToPresetsBtn: document.getElementById('backToPresetsBtn'),
+            transcriptCountBadge: document.getElementById('transcriptCountBadge'),
+            toggleSearchReplaceBtn: document.getElementById('toggleSearchReplaceBtn'),
+            transcriptSearchReplaceBar: document.getElementById('transcriptSearchReplaceBar'),
+            transcriptFindInput: document.getElementById('transcriptFindInput'),
+            transcriptReplaceInput: document.getElementById('transcriptReplaceInput'),
+            transcriptSearchCountPill: document.getElementById('transcriptSearchCountPill'),
+            replaceNextBtn: document.getElementById('replaceNextBtn'),
+            replaceAllBtn: document.getElementById('replaceAllBtn'),
+            closeSearchBarBtn: document.getElementById('closeSearchBarBtn'),
+            transcriptGenProgressPanel: document.getElementById('transcriptGenProgressPanel'),
+            transcriptGenTitle: document.getElementById('transcriptGenTitle'),
+            transcriptGenSubtitle: document.getElementById('transcriptGenSubtitle'),
+            transcriptGenProgressBar: document.getElementById('transcriptGenProgressBar'),
+            transcriptGenStatusText: document.getElementById('transcriptGenStatusText'),
+            transcriptEmptyState: document.getElementById('transcriptEmptyState'),
+            transcriptCardsContainer: document.getElementById('transcriptCardsContainer'),
+            addTranscriptLineBtn: document.getElementById('addTranscriptLineBtn'),
+            emptyGenCaptionsBtn: document.getElementById('emptyGenCaptionsBtn'),
+            emptyImportCaptionsBtn: document.getElementById('emptyImportCaptionsBtn'),
+            transcriptRegenBtn: document.getElementById('transcriptRegenBtn'),
+            transcriptExportSrtBtn: document.getElementById('transcriptExportSrtBtn'),
+
             // Modals
             generateCaptionsModal: document.getElementById('generateCaptionsModal'),
             generateModalCloseBtn: document.getElementById('generateModalCloseBtn'),
@@ -1246,6 +1313,7 @@
             exportFormatSelect: document.getElementById('exportFormatSelect'),
             exportProgressPanel: document.getElementById('exportProgressPanel'),
             exportProgressSpinner: document.getElementById('exportProgressSpinner'),
+            exportProgressBar: document.getElementById('exportProgressBar'),
             exportStatusText: document.getElementById('exportStatusText'),
             exportSrtOnlyBtn: document.getElementById('exportSrtOnlyBtn'),
             exportVttOnlyBtn: document.getElementById('exportVttOnlyBtn'),
@@ -1255,7 +1323,49 @@
             exportDownloadLinkBtn: document.getElementById('exportDownloadLinkBtn'),
 
             // Settings Form Inputs
+            // Phase 3 Typography Controls
             fontFamilySelect: document.getElementById('fontFamilySelect'),
+            accentFontFamilySelect: document.getElementById('accentFontFamilySelect'),
+            italicToggle: document.getElementById('italicToggle'),
+            uppercaseToggle: document.getElementById('uppercaseToggle'),
+            visualHierarchyToggle: document.getElementById('visualHierarchyToggle'),
+            posCustomBtn: document.getElementById('posCustomBtn'),
+            captionTiltRange: document.getElementById('captionTiltRange'),
+            captionTiltDisplay: document.getElementById('captionTiltDisplay'),
+            maxLinesSelect: document.getElementById('maxLinesSelect'),
+            inactiveWordColorPicker: document.getElementById('inactiveWordColorPicker'),
+            inactiveWordColorHex: document.getElementById('inactiveWordColorHex'),
+            inactiveWordOpacityRange: document.getElementById('inactiveWordOpacityRange'),
+            inactiveWordOpacityDisplay: document.getElementById('inactiveWordOpacityDisplay'),
+            gradientFillToggle: document.getElementById('gradientFillToggle'),
+            gradientControlsGroup: document.getElementById('gradientControlsGroup'),
+            gradStartColorPicker: document.getElementById('gradStartColorPicker'),
+            gradEndColorPicker: document.getElementById('gradEndColorPicker'),
+            gradAngleRange: document.getElementById('gradAngleRange'),
+            gradAngleDisplay: document.getElementById('gradAngleDisplay'),
+            strokeToggle: document.getElementById('strokeToggle'),
+            shadowXRange: document.getElementById('shadowXRange'),
+            shadowXDisplay: document.getElementById('shadowXDisplay'),
+            glowBlurRange: document.getElementById('glowBlurRange'),
+            glowBlurDisplay: document.getElementById('glowBlurDisplay'),
+            glowSpreadRange: document.getElementById('glowSpreadRange'),
+            glowSpreadDisplay: document.getElementById('glowSpreadDisplay'),
+            threeDShadowToggle: document.getElementById('threeDShadowToggle'),
+            threeDShadowControls: document.getElementById('threeDShadowControls'),
+            threeDDepthRange: document.getElementById('threeDDepthRange'),
+            threeDDepthDisplay: document.getElementById('threeDDepthDisplay'),
+            threeDColorPicker: document.getElementById('threeDColorPicker'),
+            wordPillToggle: document.getElementById('wordPillToggle'),
+            wordPillControlsGroup: document.getElementById('wordPillControlsGroup'),
+            pillRadiusRange: document.getElementById('pillRadiusRange'),
+            pillRadiusDisplay: document.getElementById('pillRadiusDisplay'),
+            pillPaddingXRange: document.getElementById('pillPaddingXRange'),
+            pillPaddingXDisplay: document.getElementById('pillPaddingXDisplay'),
+            pillPaddingYRange: document.getElementById('pillPaddingYRange'),
+            pillPaddingYDisplay: document.getElementById('pillPaddingYDisplay'),
+            animDurationRange: document.getElementById('animDurationRange'),
+            animDurationDisplay: document.getElementById('animDurationDisplay'),
+            animEasingSelect: document.getElementById('animEasingSelect'),
             fontWeightSelect: document.getElementById('fontWeightSelect'),
             fontSizeRange: document.getElementById('fontSizeRange'),
             fontSizeDisplay: document.getElementById('fontSizeDisplay'),
@@ -1350,15 +1460,29 @@
             sfxVolumeDisplay: document.getElementById('sfxVolumeDisplay'),
             sfxPreviewPlayBtn: document.getElementById('sfxPreviewPlayBtn'),
 
-            brollToggle: document.getElementById('brollToggle'),
-            brollFileInput: document.getElementById('brollFileInput'),
-            brollUploadBtn: document.getElementById('brollUploadBtn'),
-            brollPreviewRow: document.getElementById('brollPreviewRow'),
-            brollNameBadge: document.getElementById('brollNameBadge'),
-            brollRemoveBtn: document.getElementById('brollRemoveBtn'),
-            brollModeSelect: document.getElementById('brollModeSelect'),
-            brollStartInput: document.getElementById('brollStartInput'),
-            brollDurationInput: document.getElementById('brollDurationInput'),
+            captionRenderCanvas: document.getElementById('captionRenderCanvas'),
+            tabTrendingPresetsBtn: document.getElementById('tabTrendingPresetsBtn'),
+            tabFontManagerBtn: document.getElementById('tabFontManagerBtn') || document.getElementById('tabFontAssetManagerBtn'),
+            viewTrendingPresets: document.getElementById('viewTrendingPresets'),
+            viewFontManager: document.getElementById('viewFontManager') || document.getElementById('viewFontAssetManager'),
+            fontsSummaryBadge: document.getElementById('fontsSummaryBadge'),
+            refreshFontsStatusBtn: document.getElementById('refreshFontsStatusBtn'),
+            downloadAllFontsBtn: document.getElementById('downloadAllFontsBtn'),
+            uploadFontBtn: document.getElementById('uploadFontBtn'),
+            fontUploadInput: document.getElementById('fontUploadInput'),
+            missingFontsBanner: document.getElementById('missingFontsBanner'),
+            missingFontsBannerText: document.getElementById('missingFontsBannerText'),
+            bannerDownloadAllBtn: document.getElementById('bannerDownloadAllBtn'),
+            fontCategoryPills: document.getElementById('fontCategoryPills'),
+            fontSearchInput: document.getElementById('fontSearchInput'),
+            fontsStatusList: document.getElementById('fontsStatusList'),
+
+            // Inspector Font Availability Indicator
+            fontAvailabilityIndicator: document.getElementById('fontAvailabilityIndicator'),
+            fontStatusDot: document.getElementById('fontStatusDot'),
+            fontStatusText: document.getElementById('fontStatusText'),
+            fontMissingDownloadBtn: document.getElementById('fontMissingDownloadBtn'),
+            openFontManagerFromStyleBtn: document.getElementById('openFontManagerFromStyleBtn'),
         };
     }
 
@@ -1414,7 +1538,17 @@
                     showToast('Please import a video first.', 'warning');
                     return;
                 }
-                openGenerateModal();
+                if (state.captions && state.captions.length > 0) {
+                    // Captions exist: Toggle between Transcript Editor and Presets/Styling
+                    if (state.activeViewMode === 'transcript_editor') {
+                        toggleViewMode('presets_styling');
+                    } else {
+                        toggleViewMode('transcript_editor');
+                    }
+                } else {
+                    // No captions yet: open generation modal / workflow
+                    openGenerateModal();
+                }
             });
         }
 
@@ -1671,9 +1805,35 @@
             });
         }
 
+        // Live 1080x1920 Canvas Synchronous Render Loop
+        let canvasRenderLoopId = null;
+        function runCanvasRenderLoop() {
+            if (canvasRenderLoopId) cancelAnimationFrame(canvasRenderLoopId);
+            function step() {
+                if (video && !video.paused && !video.ended) {
+                    renderCurrentCaptionToCanvas(video.currentTime);
+                    canvasRenderLoopId = requestAnimationFrame(step);
+                }
+            }
+            canvasRenderLoopId = requestAnimationFrame(step);
+        }
+
         // Video state sync
-        video.addEventListener('play', () => updatePlayPauseButtonIcon(false));
-        video.addEventListener('pause', () => updatePlayPauseButtonIcon(true));
+        video.addEventListener('play', () => {
+            updatePlayPauseButtonIcon(false);
+            runCanvasRenderLoop();
+        });
+        video.addEventListener('pause', () => {
+            updatePlayPauseButtonIcon(true);
+            if (canvasRenderLoopId) cancelAnimationFrame(canvasRenderLoopId);
+            renderCurrentCaptionToCanvas(video.currentTime);
+        });
+        video.addEventListener('seeking', () => {
+            renderCurrentCaptionToCanvas(video.currentTime);
+        });
+        video.addEventListener('seeked', () => {
+            renderCurrentCaptionToCanvas(video.currentTime);
+        });
 
     }
 
@@ -1814,8 +1974,30 @@
         }
     }
 
+    let autoPlayInterval = null;
+
     function initPresetsColumn() {
         if (!el.presetsGrid) return;
+
+        // Auto-Play Toggle Button
+        const toggleAutoAnimBtn = document.getElementById('toggleAutoAnimBtn');
+        const autoPlayBtnText = document.getElementById('autoPlayBtnText');
+        const animStatusDot = toggleAutoAnimBtn ? toggleAutoAnimBtn.querySelector('.anim-status-dot') : null;
+        if (toggleAutoAnimBtn) {
+            state.autoPlayActive = true;
+            toggleAutoAnimBtn.addEventListener('click', () => {
+                state.autoPlayActive = !state.autoPlayActive;
+                if (autoPlayBtnText) autoPlayBtnText.textContent = state.autoPlayActive ? 'Auto-Play: ON' : 'Auto-Play: OFF';
+                if (animStatusDot) {
+                    animStatusDot.style.background = state.autoPlayActive ? '#10B981' : '#6B7280';
+                    animStatusDot.style.boxShadow = state.autoPlayActive ? '0 0 8px #10B981' : 'none';
+                }
+                toggleAutoAnimBtn.style.color = state.autoPlayActive ? '#10B981' : '#94A3B8';
+                if (state.autoPlayActive) {
+                    replayAllPresetAnimations();
+                }
+            });
+        }
 
         // Category filter tabs
         if (el.presetFilterPills) {
@@ -1830,137 +2012,87 @@
             });
         }
 
+        startAutoPlayLoop();
         loadCanonicalPresets();
         renderPresets();
+    }
+
+    function startAutoPlayLoop() {
+        if (autoPlayInterval) clearInterval(autoPlayInterval);
+        autoPlayInterval = setInterval(() => {
+            if (state.autoPlayActive !== false) {
+                replayAllPresetAnimations();
+            }
+        }, 2800);
+    }
+
+    function replayAllPresetAnimations() {
+        if (!el.presetsGrid) return;
+        const cards = el.presetsGrid.querySelectorAll('.preset-card');
+        cards.forEach(card => {
+            card.classList.remove('anim-active');
+            void card.offsetWidth;
+            card.classList.add('anim-active');
+        });
     }
 
     function renderPresets() {
         if (!el.presetsGrid) return;
         el.presetsGrid.innerHTML = '';
 
-        const allPresets = (canonicalApiPresets.length > 0 ? canonicalApiPresets : PRESETS).concat(customPresets);
+        const sourcePresets = (typeof window !== 'undefined' && Array.isArray(window.CAPTION_50_PRESETS))
+            ? window.CAPTION_50_PRESETS
+            : (Array.isArray(PRESETS) ? PRESETS : []);
+
+        const allPresets = sourcePresets.concat(customPresets);
         const filtered = allPresets.filter(p => {
             if (state.activeCategory === 'all') return true;
-            return (p.category || '').toLowerCase() === state.activeCategory.toLowerCase();
+            if (state.activeCategory === 'custom') return p.category === 'custom';
+            const cat = (p.category || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+            const target = state.activeCategory.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            return cat === target || cat.includes(target) || target.includes(cat);
         });
 
         filtered.forEach(preset => {
             const card = document.createElement('div');
-            card.className = `preset-card ${preset.id === state.activePresetId ? 'active' : ''}`;
+            const isActive = (preset.id === state.activePresetId);
+            card.className = `preset-card ${isActive ? 'active' : ''} anim-active`;
             card.setAttribute('data-preset-id', preset.id);
 
-            const st = preset.style;
-            const animLabelMap = {
-                'color_karaoke': '✨ Karaoke',
-                'smooth_fade': '🌊 Fade',
-                'soft_pop': '💥 Pop',
-                'active_word_pill': '💊 Pill',
-                'slide_up': '⬆️ Slide',
-                'slide_down': '⬇️ Drop',
-                'typewriter': '⌨️ Type',
-                'emphasis_scale': '🎯 Punch',
-                'word_highlight': '🖍️ Highlight',
-                'sentence_fade': '🌫️ Flow',
-                'none': '⏹️ Static'
-            };
-            const animBadgeText = animLabelMap[st.animation] || (st.animation ? st.animation.replace('_', ' ') : '✨ Karaoke');
+            const badgeName = preset.badge || (preset.style && preset.style.animation) || 'pop-in-spring';
+            const tiltStyle = preset.style && preset.style.tiltRotation ? `transform: rotate(${preset.style.tiltRotation}deg);` : '';
 
-            // Generate specialized preview matching reference screenshots exactly
-            let previewInnerHtml = '';
-            let tiltStyle = '';
-
-            if (preset.id === 'cinematic_creator') {
-                previewInnerHtml = `
-                    <div style="font-family:'Anton', sans-serif; text-transform:uppercase; text-align:center; line-height:1.15;">
-                        <div style="font-size:11.5px; color:#FFFFFF; letter-spacing:0.5px; text-shadow:0 2px 4px rgba(0,0,0,0.8);">BHAI SCOUT KIA</div>
-                        <div style="font-size:16px; color:#80D8FF; letter-spacing:0.5px; text-shadow:0 0 10px #0088FF, 0 0 16px rgba(0,136,255,0.7); font-weight:900;">ROYA HOGA</div>
-                    </div>`;
-            } else if (preset.id === 'cinematic_minimal_hindi') {
-                previewInnerHtml = `
-                    <div style="font-family:'Noto Sans Devanagari', sans-serif; font-size:13px; font-weight:600; color:#FFFFFF; text-shadow:0 1px 3px rgba(0,0,0,0.85); text-align:center;">
-                        उसके आसपास के लोग
-                    </div>`;
-            } else if (preset.id === 'bold_keyword_yellow') {
-                previewInnerHtml = `
-                    <div style="font-family:'Anton', sans-serif; text-transform:uppercase; text-align:center; line-height:1.15;">
-                        <div style="font-size:15px; font-weight:900; -webkit-text-stroke:0.8px #000; text-shadow:0 2px 4px #000;">
-                            <span style="color:#FFEA00; text-shadow:0 0 8px rgba(255,234,0,0.6);">AGAR</span> <span style="color:#FFFFFF;">US DIN</span>
-                        </div>
-                        <div style="font-size:12px; color:#E2E8F0; -webkit-text-stroke:0.6px #000; text-shadow:0 2px 4px #000;">KD KE GHAR PE</div>
-                    </div>`;
-            } else if (preset.id === 'modern_kinetic_cyan') {
-                previewInnerHtml = `
-                    <div style="font-family:'Montserrat', sans-serif; font-weight:800; text-align:center; line-height:1.2;">
-                        <span style="font-size:11px; color:#FFFFFF; text-shadow:0 2px 4px #000;">with</span>
-                        <div style="font-size:16px; color:#00F0FF; text-shadow:0 0 10px #00E5FF, 0 0 18px rgba(0,229,255,0.6);">something</div>
-                        <span style="font-size:11px; color:#FFFFFF; text-shadow:0 2px 4px #000;">predictable</span>
-                    </div>`;
-            } else if (preset.id === 'editorial_layered') {
-                previewInnerHtml = `
-                    <div style="text-align:center; line-height:1.2;">
-                        <div style="font-family:'Playfair Display', serif; font-style:italic; font-weight:700; font-size:15px; color:#FDF6E9; text-shadow:0 2px 5px rgba(0,0,0,0.85);">paaji ch dekho</div>
-                        <div style="font-family:'Inter', sans-serif; font-size:13px; font-weight:600; color:#FFFFFF; text-shadow:0 2px 4px rgba(0,0,0,0.85);">is</div>
-                    </div>`;
-            } else if (preset.id === 'boxed') {
-                previewInnerHtml = `<span style="background:#000000; color:#FFFFFF; font-family:'Inter', sans-serif; font-size:11.5px; font-weight:700; border-radius:12px; padding:3px 9px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">morning matcha routine.</span>`;
-            } else if (preset.id === 'subtitle') {
-                previewInnerHtml = `<span style="background:rgba(0,0,0,0.85); color:#FFFFFF; font-family:'Inter', sans-serif; font-size:11.5px; font-weight:600; border-radius:4px; padding:3px 8px;">morning matcha routine.</span>`;
-            } else if (preset.id === 'highlight') {
-                tiltStyle = 'transform: rotate(-1.5deg);';
-                previewInnerHtml = `<span style="font-family:'Montserrat', sans-serif; font-weight:800; font-size:12.5px; color:#FFFFFF; text-shadow:0 2px 4px rgba(0,0,0,0.8);">MORNING <span style="background:#8B5CF6; color:#FFFFFF; border-radius:4px; padding:2px 6px;">MATCHA</span></span>`;
-            } else if (preset.id === 'comic') {
-                tiltStyle = 'transform: rotate(-2deg);';
-                previewInnerHtml = `<span style="background:#FDE047; color:#000000; border:2px solid #000000; box-shadow:3px 3px 0 #000000; border-radius:3px; padding:2px 7px; font-weight:900; font-size:12.5px; font-family:'Arial Black', sans-serif;">MORNING MATCHA</span>`;
-            } else if (preset.id === 'terminal') {
-                previewInnerHtml = `<span style="background:#0A0E17; color:#22C55E; border-radius:3px; padding:3px 7px; font-family:'JetBrains Mono', monospace; font-size:10.5px; border:1px solid rgba(34,197,94,0.3);">&gt; morning match</span>`;
-            } else if (preset.id === 'soft_glass') {
-                previewInnerHtml = `<span style="background:rgba(255,255,255,0.18); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,0.25); color:#FFFFFF; border-radius:12px; padding:3px 9px; font-size:11.5px; font-weight:600; font-family:'Plus Jakarta Sans', sans-serif;">morning matcha routine.</span>`;
-            } else if (preset.id === 'magazine') {
-                previewInnerHtml = `<span style="background:#000000; color:#FFFFFF; padding:2px 8px; font-family:'Playfair Display', serif; font-size:12px; font-style:italic; border-radius:2px;">morning <strong style="font-style:normal; font-family:'Montserrat', sans-serif; font-weight:800;">MATCHA</strong></span>`;
-            } else if (preset.id === 'highlighter') {
-                previewInnerHtml = `<span style="font-family:'Inter', sans-serif; font-size:11.5px; font-weight:600; color:#FFFFFF; text-shadow:0 1px 3px #000;">morning <span style="background:#FDE047; color:#000000; padding:1px 4px; border-radius:2px; font-weight:700;">matcha</span> routine.</span>`;
-            } else if (preset.id === 'paper') {
-                previewInnerHtml = `<span style="background:#F5F5F0; color:#1C1917; border-radius:2px; padding:2px 7px; font-family:'JetBrains Mono', monospace; font-size:10.5px; box-shadow:1px 2px 4px rgba(0,0,0,0.3);">morning matc</span>`;
-            } else if (preset.id === 'label') {
-                previewInnerHtml = `<span style="background:#FFFFFF; color:#18181B; border-radius:2px; padding:2px 7px; font-family:'JetBrains Mono', monospace; font-weight:800; font-size:10.5px;">MORNING MATCHA</span>`;
-            } else if (preset.id === 'sticker') {
-                previewInnerHtml = `<span style="background:#FFFFFF; color:#18181B; border-radius:12px; padding:2px 7px; font-size:11px; font-weight:700; font-family:'Poppins', sans-serif;"><span style="background:#EC4899; color:#FFFFFF; border-radius:6px; padding:1px 5px;">morning</span> matcha routine.</span>`;
-            } else if (preset.id === 'bold_pop') {
-                previewInnerHtml = `<span style="font-family:'Anton', sans-serif; font-size:15px; color:#FFFFFF; -webkit-text-stroke:0.8px #000; text-shadow:0 2px 4px #000;">MORNING <span style="color:#FACC15;">MATCHA</span></span>`;
-            } else if (preset.id === 'karaoke') {
-                previewInnerHtml = `<span style="font-family:'Montserrat', sans-serif; font-weight:800; font-size:13px; color:#FFFFFF; -webkit-text-stroke:0.6px #000; text-shadow:0 2px 4px #000;">morning <span style="color:#FACC15;">matcha</span></span>`;
-            } else if (preset.id === 'typewriter') {
-                previewInnerHtml = `<span style="font-family:'Montserrat', sans-serif; font-weight:800; font-size:13px; color:#FFFFFF; -webkit-text-stroke:0.6px #000; text-shadow:0 2px 4px #000;">MORNING <span style="color:#FACC15;">MATCHA</span></span>`;
-            } else if (preset.id === 'one_word') {
-                previewInnerHtml = `<span style="font-family:'Anton', sans-serif; font-size:20px; color:#FFFFFF; -webkit-text-stroke:1px #000; text-shadow:0 3px 6px #000; letter-spacing:0.5px;">MATCHA</span>`;
-            } else if (preset.id === 'neon') {
-                previewInnerHtml = `<span style="font-family:'Montserrat', sans-serif; font-weight:800; font-size:13px; color:#FFFFFF; -webkit-text-stroke:0.6px #000; text-shadow:0 2px 4px #000;">MORNING <span style="color:#00F5FF; text-shadow:0 0 10px #00F5FF, 0 0 16px rgba(0,245,255,0.7);">MATCHA</span></span>`;
-            } else if (preset.id === 'pop_3d') {
-                previewInnerHtml = `<span style="font-family:'Arial Black', sans-serif; font-size:12.5px; color:#FFFFFF; text-shadow:2px 2px 0 #000, 3.5px 3.5px 0 #000;">MORNING <span style="color:#FACC15;">MATCHA</span></span>`;
-            } else if (preset.id === 'gradient') {
-                previewInnerHtml = `<span style="font-family:'Montserrat', sans-serif; font-weight:800; font-size:13px; color:#FFFFFF; -webkit-text-stroke:0.6px #000; text-shadow:0 2px 4px #000;">MORNING <span style="color:#FB923C; text-shadow:0 0 8px #EA580C;">MATCHA</span></span>`;
-            } else if (preset.id === 'beast') {
-                previewInnerHtml = `<span style="font-family:'Anton', sans-serif; font-size:16px; color:#FFFFFF; -webkit-text-stroke:1px #000; text-shadow:0 2px 4px #000;">MORNING <span style="color:#FDE047;">MATCHA</span></span>`;
+            let previewHtml = '';
+            if (typeof window !== 'undefined' && typeof window.renderPresetPreviewHTML === 'function') {
+                previewHtml = window.renderPresetPreviewHTML(preset);
             } else {
-                // Generic Custom Preset fallback
-                let textShadow = st.glowEnabled ? `0 0 10px ${st.glowColor || '#00FFCC'}` : st.shadowEnabled ? `0 ${st.shadowY || 2}px ${st.shadowBlur || 4}px ${st.shadowColor || '#000'}` : 'none';
-                let textStroke = st.strokeEnabled ? `${st.strokeWidth || 1}px ${st.strokeColor || '#000'}` : 'none';
-                let bgCss = st.bgMode === 'semi' ? 'background:rgba(15,23,42,0.7); border-radius:6px; padding:3px 7px;' : st.bgMode === 'solid' ? `background:${st.bgColor || '#000'}; border-radius:4px; padding:3px 7px;` : '';
-                previewInnerHtml = `<span style="font-family:'${st.fontFamily}', sans-serif; font-weight:${st.fontWeight}; font-size:13px; color:${st.textColor}; text-transform:${st.textCase || 'normal'}; -webkit-text-stroke:${textStroke}; text-shadow:${textShadow}; ${bgCss}">${preset.previewWord1 || 'Custom'} <span style="color:${st.activeWordColor || '#FACC15'};">${preset.previewWord2 || 'Preset'}</span></span>`;
+                const s = preset.sample || { line1: preset.name, line2: '' };
+                previewHtml = `
+                    <div class="vfx-sample-wrap anim-${badgeName}" style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:13px; color:#FFF; text-align:center;">
+                        <div>${s.line1 || ''}</div>
+                        <div style="color:#10B981;">${s.line2 || ''}</div>
+                    </div>`;
             }
 
+            // Clean Preset Card UI: Preview box on top, Name on bottom-left, Badge on bottom-right (No description paragraphs)
             card.innerHTML = `
                 <div class="preset-preview-box" style="${tiltStyle}">
-                    ${previewInnerHtml}
+                    ${previewHtml}
                 </div>
                 <div class="preset-card-meta">
                     <div class="preset-card-header">
-                        <span class="preset-card-title">${preset.name}</span>
-                        <span class="preset-anim-tag" style="font-size:9.5px; font-weight:600; padding:1px 5px; border-radius:4px; background:rgba(255,255,255,0.08); color:var(--text-secondary);">${animBadgeText}</span>
+                        <span class="preset-card-title" title="${preset.name}">${preset.name}</span>
+                        <span class="preset-anim-tag">${badgeName}</span>
                     </div>
-                    ${preset.description ? `<p class="preset-card-desc" style="font-size:10.5px; color:var(--text-muted); margin:3px 0 0 0; line-height:1.35;">${preset.description}</p>` : ''}
                 </div>
             `;
+
+            // Real-time hover triggers animation replay
+            card.addEventListener('mouseenter', () => {
+                card.classList.remove('anim-active');
+                void card.offsetWidth;
+                card.classList.add('anim-active');
+            });
 
             card.addEventListener('click', () => {
                 selectPreset(preset);
@@ -1973,15 +2105,57 @@
     function selectPreset(preset) {
         pushHistory();
         state.activePresetId = preset.id;
+        const st = preset.style || {};
 
-        // Merge preset style into activeStyle
-        Object.assign(activeStyle, preset.style);
+        // Merge preset style completely into activeStyle
+        Object.assign(activeStyle, st);
         activeStyle.id = preset.id;
         activeStyle.preset_id = preset.id;
-        activeStyle.twoLineHierarchy = Boolean(preset.style.twoLineHierarchy || preset.style.two_line_hierarchy);
-        activeStyle.keywordScale = parseFloat(preset.style.keywordScale || preset.style.keyword_scale || 1.0);
-        activeStyle.secondaryFontFamily = preset.style.secondaryFontFamily || preset.style.secondary_font_family || '';
-        activeStyle.emphasisColor = preset.style.emphasisColor || preset.style.emphasis_color || '';
+        activeStyle.fontFamily = st.fontFamily || 'Montserrat';
+        activeStyle.accentFontFamily = st.accentFontFamily || st.fontFamily || 'Montserrat';
+        activeStyle.fontWeight = st.fontWeight || '800';
+        activeStyle.fontSize = st.fontSize || 70;
+        activeStyle.isUppercase = st.isUppercase !== undefined ? st.isUppercase : true;
+        activeStyle.textCase = st.textCase || (activeStyle.isUppercase ? 'uppercase' : 'normal');
+        activeStyle.isItalic = Boolean(st.isItalic);
+        activeStyle.letterSpacing = st.letterSpacing !== undefined ? st.letterSpacing : 0;
+        activeStyle.lineHeight = st.lineHeight || 1.15;
+        activeStyle.twoLineHierarchy = Boolean(st.twoLineHierarchy);
+        activeStyle.line1FontSize = st.line1FontSize || 0;
+        activeStyle.line2FontSize = st.line2FontSize || 0;
+        activeStyle.line1Color = st.line1Color || '';
+        activeStyle.line2Color = st.line2Color || '';
+        activeStyle.textColor = st.textColor || '#FFFFFF';
+        activeStyle.activeWordColor = st.activeWordColor || '#10B981';
+        activeStyle.altKaraokeColor = st.altKaraokeColor || '';
+        activeStyle.wordPillMode = st.wordPillMode || 'none';
+        activeStyle.wordPillEnabled = Boolean(st.wordPillEnabled || st.wordPillMode === 'active-word');
+        activeStyle.wordPillColor = st.wordPillColor || '#10B981';
+        activeStyle.wordPillRadius = st.wordPillRadius !== undefined ? st.wordPillRadius : 8;
+        activeStyle.strokeEnabled = Boolean(st.strokeEnabled || (st.strokeWidth && st.strokeWidth > 0));
+        activeStyle.strokeColor = st.strokeColor || '#000000';
+        activeStyle.strokeWidth = st.strokeWidth !== undefined ? st.strokeWidth : 0;
+        activeStyle.shadowEnabled = Boolean(st.shadowEnabled);
+        activeStyle.shadowColor = st.shadowColor || '#000000';
+        activeStyle.shadowX = st.shadowX !== undefined ? st.shadowX : 0;
+        activeStyle.shadowY = st.shadowY !== undefined ? st.shadowY : 3;
+        activeStyle.shadowBlur = st.shadowBlur !== undefined ? st.shadowBlur : 8;
+        activeStyle.glowEnabled = Boolean(st.glowEnabled);
+        activeStyle.glowColor = st.glowColor || '#10B981';
+        activeStyle.innerGlowRadius = st.innerGlowRadius !== undefined ? st.innerGlowRadius : 0;
+        activeStyle.outerGlowRadius = st.outerGlowRadius !== undefined ? st.outerGlowRadius : (st.glowBlur || 14);
+        activeStyle.glowBlur = activeStyle.outerGlowRadius;
+        activeStyle.accentBar = st.accentBar || 'none';
+        activeStyle.accentBarColor = st.accentBarColor || '';
+        activeStyle.accentBarWidth = st.accentBarWidth || 0;
+        activeStyle.tiltRotation = st.tiltRotation !== undefined ? st.tiltRotation : 0;
+        activeStyle.animation = st.animation || preset.badge || 'pop-in-spring';
+        activeStyle.animDuration = st.animDuration || 0.35;
+        activeStyle.quickAnchor = st.quickAnchor || 'bottom';
+        activeStyle.posYPercent = st.posYPercent !== undefined ? st.posYPercent : 80;
+        activeStyle.posXPercent = st.posXPercent !== undefined ? st.posXPercent : 50;
+        activeStyle.textAlign = st.textAlign || 'center';
+        activeStyle.scale = st.scale || 100;
 
         updatePresetCardActiveUI();
         applyStyleToControls(activeStyle);
@@ -2030,26 +2204,36 @@
     }
 
     function initSettingsFormSync() {
-        // Font Family
+        // --- 1. Typography & Font ---
         if (el.fontFamilySelect) {
             el.fontFamilySelect.addEventListener('change', (e) => {
                 pushHistory();
                 activeStyle.fontFamily = e.target.value;
                 updateMetaBadge();
+                syncFontAvailabilityIndicator(e.target.value);
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         }
 
-        // Font Weight
+        if (el.accentFontFamilySelect) {
+            el.accentFontFamilySelect.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.accentFontFamily = e.target.value;
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
         if (el.fontWeightSelect) {
             el.fontWeightSelect.addEventListener('change', (e) => {
                 pushHistory();
                 activeStyle.fontWeight = e.target.value;
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         }
 
-        // Font Size Slider
         if (el.fontSizeRange) {
             el.fontSizeRange.addEventListener('input', (e) => {
                 activeStyle.fontSize = parseInt(e.target.value, 10);
@@ -2057,69 +2241,117 @@
                 updateMetaBadge();
                 updateLiveCaptionOverlay();
             });
-            el.fontSizeRange.addEventListener('change', () => pushHistory());
+            el.fontSizeRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Font Size Stepper (-)
         if (el.fontSizeDecBtn) {
             el.fontSizeDecBtn.addEventListener('click', () => {
                 pushHistory();
-                activeStyle.fontSize = Math.max(16, activeStyle.fontSize - 2);
+                activeStyle.fontSize = Math.max(20, activeStyle.fontSize - 2);
                 if (el.fontSizeRange) el.fontSizeRange.value = activeStyle.fontSize;
                 if (el.fontSizeDisplay) el.fontSizeDisplay.textContent = activeStyle.fontSize;
                 updateMetaBadge();
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         }
 
-        // Font Size Stepper (+)
         if (el.fontSizeIncBtn) {
             el.fontSizeIncBtn.addEventListener('click', () => {
                 pushHistory();
-                activeStyle.fontSize = Math.min(96, activeStyle.fontSize + 2);
+                activeStyle.fontSize = Math.min(120, activeStyle.fontSize + 2);
                 if (el.fontSizeRange) el.fontSizeRange.value = activeStyle.fontSize;
                 if (el.fontSizeDisplay) el.fontSizeDisplay.textContent = activeStyle.fontSize;
                 updateMetaBadge();
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         }
 
-        // Letter Spacing
+        if (el.italicToggle) {
+            el.italicToggle.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.isItalic = e.target.checked;
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.uppercaseToggle) {
+            el.uppercaseToggle.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.isUppercase = e.target.checked;
+                activeStyle.textCase = e.target.checked ? 'uppercase' : 'normal';
+                if (el.caseUpperBtn) el.caseUpperBtn.classList.toggle('active', e.target.checked);
+                if (el.caseNormalBtn) el.caseNormalBtn.classList.toggle('active', !e.target.checked);
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
         if (el.letterSpacingRange) {
             el.letterSpacingRange.addEventListener('input', (e) => {
                 activeStyle.letterSpacing = parseInt(e.target.value, 10);
                 if (el.letterSpacingDisplay) el.letterSpacingDisplay.textContent = activeStyle.letterSpacing;
                 updateLiveCaptionOverlay();
             });
-            el.letterSpacingRange.addEventListener('change', () => pushHistory());
+            el.letterSpacingRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Line Height
         if (el.lineHeightRange) {
             el.lineHeightRange.addEventListener('input', (e) => {
                 activeStyle.lineHeight = parseFloat(e.target.value);
-                if (el.lineHeightDisplay) el.lineHeightDisplay.textContent = activeStyle.lineHeight.toFixed(1);
+                if (el.lineHeightDisplay) el.lineHeightDisplay.textContent = activeStyle.lineHeight.toFixed(2);
                 updateLiveCaptionOverlay();
             });
-            el.lineHeightRange.addEventListener('change', () => pushHistory());
+            el.lineHeightRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Position Quick Anchors
+        if (el.visualHierarchyToggle) {
+            el.visualHierarchyToggle.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.visualHierarchy = e.target.checked;
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+                showToast(e.target.checked ? '2-Line Hierarchy Enabled' : '2-Line Hierarchy Disabled', 'info', 1500);
+            });
+        }
+
+        // --- 2. Location, Anchor & Tilt ---
+        const anchorBtns = [el.posTopBtn, el.posMiddleBtn, el.posBottomBtn, el.posCustomBtn];
         [el.posTopBtn, el.posMiddleBtn, el.posBottomBtn].forEach(btn => {
             if (!btn) return;
             btn.addEventListener('click', () => {
                 pushHistory();
-                [el.posTopBtn, el.posMiddleBtn, el.posBottomBtn].forEach(b => b.classList.remove('active'));
+                anchorBtns.forEach(b => { if (b) b.classList.remove('active'); });
                 btn.classList.add('active');
                 const y = parseInt(btn.getAttribute('data-y'), 10);
                 activeStyle.posYPercent = y;
+                activeStyle.quickAnchor = btn === el.posTopBtn ? 'top' : (btn === el.posMiddleBtn ? 'middle' : 'bottom');
                 if (el.posYPercentRange) el.posYPercentRange.value = y;
                 if (el.posYPercentDisplay) el.posYPercentDisplay.textContent = y;
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         });
 
-        // Alignment Buttons
+        if (el.posCustomBtn) {
+            el.posCustomBtn.addEventListener('click', () => {
+                anchorBtns.forEach(b => { if (b) b.classList.remove('active'); });
+                el.posCustomBtn.classList.add('active');
+                activeStyle.quickAnchor = 'custom';
+            });
+        }
+
         [el.alignLeftBtn, el.alignCenterBtn, el.alignRightBtn].forEach(btn => {
             if (!btn) return;
             btn.addEventListener('click', () => {
@@ -2128,47 +2360,81 @@
                 btn.classList.add('active');
                 activeStyle.textAlign = btn.getAttribute('data-align');
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         });
 
-        // Y Position Slider
         if (el.posYPercentRange) {
             el.posYPercentRange.addEventListener('input', (e) => {
                 activeStyle.posYPercent = parseInt(e.target.value, 10);
                 if (el.posYPercentDisplay) el.posYPercentDisplay.textContent = activeStyle.posYPercent;
+                anchorBtns.forEach(b => { if (b) b.classList.remove('active'); });
+                if (el.posCustomBtn) el.posCustomBtn.classList.add('active');
+                activeStyle.quickAnchor = 'custom';
                 updateLiveCaptionOverlay();
             });
-            el.posYPercentRange.addEventListener('change', () => pushHistory());
+            el.posYPercentRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // X Position Slider
         if (el.posXPercentRange) {
             el.posXPercentRange.addEventListener('input', (e) => {
                 activeStyle.posXPercent = parseInt(e.target.value, 10);
                 if (el.posXPercentDisplay) el.posXPercentDisplay.textContent = activeStyle.posXPercent;
                 updateLiveCaptionOverlay();
             });
-            el.posXPercentRange.addEventListener('change', () => pushHistory());
+            el.posXPercentRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Scale Slider
+        if (el.captionTiltRange) {
+            el.captionTiltRange.addEventListener('input', (e) => {
+                activeStyle.tiltRotation = parseInt(e.target.value, 10);
+                if (el.captionTiltDisplay) el.captionTiltDisplay.textContent = activeStyle.tiltRotation;
+                updateLiveCaptionOverlay();
+            });
+            el.captionTiltRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.maxLinesSelect) {
+            el.maxLinesSelect.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.maxLines = e.target.value;
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
         if (el.captionScaleSlider) {
             el.captionScaleSlider.addEventListener('input', (e) => {
                 activeStyle.scale = parseInt(e.target.value, 10);
                 if (el.captionScaleDisplay) el.captionScaleDisplay.textContent = activeStyle.scale;
                 updateLiveCaptionOverlay();
             });
-            el.captionScaleSlider.addEventListener('change', () => pushHistory());
+            el.captionScaleSlider.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Colors
+        // --- 3. Colors, Highlights & Gradients ---
         if (el.textColorPicker) {
             el.textColorPicker.addEventListener('input', (e) => {
                 activeStyle.textColor = e.target.value;
                 if (el.textColorHex) el.textColorHex.textContent = e.target.value.toUpperCase();
                 updateLiveCaptionOverlay();
             });
-            el.textColorPicker.addEventListener('change', () => pushHistory());
+            el.textColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
         if (el.activeWordColorPicker) {
@@ -2180,7 +2446,34 @@
                 }
                 updateLiveCaptionOverlay();
             });
-            el.activeWordColorPicker.addEventListener('change', () => pushHistory());
+            el.activeWordColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.inactiveWordColorPicker) {
+            el.inactiveWordColorPicker.addEventListener('input', (e) => {
+                activeStyle.inactiveWordColor = e.target.value;
+                if (el.inactiveWordColorHex) el.inactiveWordColorHex.textContent = e.target.value.toUpperCase();
+                updateLiveCaptionOverlay();
+            });
+            el.inactiveWordColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.inactiveWordOpacityRange) {
+            el.inactiveWordOpacityRange.addEventListener('input', (e) => {
+                activeStyle.inactiveWordOpacity = parseInt(e.target.value, 10);
+                if (el.inactiveWordOpacityDisplay) el.inactiveWordOpacityDisplay.textContent = activeStyle.inactiveWordOpacity;
+                updateLiveCaptionOverlay();
+            });
+            el.inactiveWordOpacityRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
         if (el.textOpacityRange) {
@@ -2189,35 +2482,100 @@
                 if (el.textOpacityDisplay) el.textOpacityDisplay.textContent = activeStyle.textOpacity;
                 updateLiveCaptionOverlay();
             });
-            el.textOpacityRange.addEventListener('change', () => pushHistory());
+            el.textOpacityRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Stroke
+        // Multi-Color Gradient Fill
+        if (el.gradientFillToggle) {
+            el.gradientFillToggle.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.gradientEnabled = e.target.checked;
+                if (el.gradientControlsGroup) {
+                    el.gradientControlsGroup.style.display = e.target.checked ? 'flex' : 'none';
+                }
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.gradStartColorPicker) {
+            el.gradStartColorPicker.addEventListener('input', (e) => {
+                activeStyle.gradStartColor = e.target.value;
+                updateLiveCaptionOverlay();
+            });
+            el.gradStartColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.gradEndColorPicker) {
+            el.gradEndColorPicker.addEventListener('input', (e) => {
+                activeStyle.gradEndColor = e.target.value;
+                updateLiveCaptionOverlay();
+            });
+            el.gradEndColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.gradAngleRange) {
+            el.gradAngleRange.addEventListener('input', (e) => {
+                activeStyle.gradAngle = parseInt(e.target.value, 10);
+                if (el.gradAngleDisplay) el.gradAngleDisplay.textContent = activeStyle.gradAngle;
+                updateLiveCaptionOverlay();
+            });
+            el.gradAngleRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        // --- 4. Border & Stroke ---
+        if (el.strokeToggle) {
+            el.strokeToggle.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.strokeEnabled = e.target.checked;
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
         if (el.strokeColorPicker) {
             el.strokeColorPicker.addEventListener('input', (e) => {
                 activeStyle.strokeColor = e.target.value;
                 if (el.strokeColorHex) el.strokeColorHex.textContent = e.target.value.toUpperCase();
                 updateLiveCaptionOverlay();
             });
-            el.strokeColorPicker.addEventListener('change', () => pushHistory());
+            el.strokeColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
         if (el.strokeWidthRange) {
             el.strokeWidthRange.addEventListener('input', (e) => {
                 activeStyle.strokeWidth = parseInt(e.target.value, 10);
-                activeStyle.strokeEnabled = activeStyle.strokeWidth > 0;
                 if (el.strokeWidthDisplay) el.strokeWidthDisplay.textContent = activeStyle.strokeWidth;
                 updateLiveCaptionOverlay();
             });
-            el.strokeWidthRange.addEventListener('change', () => pushHistory());
+            el.strokeWidthRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Shadow & Glow
+        // --- 5. Shadow, Glow & 3D Extrusion ---
         if (el.shadowToggle) {
             el.shadowToggle.addEventListener('change', (e) => {
                 pushHistory();
                 activeStyle.shadowEnabled = e.target.checked;
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         }
 
@@ -2226,16 +2584,22 @@
                 activeStyle.shadowColor = e.target.value;
                 updateLiveCaptionOverlay();
             });
-            el.shadowColorPicker.addEventListener('change', () => pushHistory());
+            el.shadowColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        if (el.shadowBlurRange) {
-            el.shadowBlurRange.addEventListener('input', (e) => {
-                activeStyle.shadowBlur = parseInt(e.target.value, 10);
-                if (el.shadowBlurDisplay) el.shadowBlurDisplay.textContent = activeStyle.shadowBlur;
+        if (el.shadowXRange) {
+            el.shadowXRange.addEventListener('input', (e) => {
+                activeStyle.shadowX = parseInt(e.target.value, 10);
+                if (el.shadowXDisplay) el.shadowXDisplay.textContent = activeStyle.shadowX;
                 updateLiveCaptionOverlay();
             });
-            el.shadowBlurRange.addEventListener('change', () => pushHistory());
+            el.shadowXRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
         if (el.shadowYRange) {
@@ -2244,14 +2608,31 @@
                 if (el.shadowYDisplay) el.shadowYDisplay.textContent = activeStyle.shadowY;
                 updateLiveCaptionOverlay();
             });
-            el.shadowYRange.addEventListener('change', () => pushHistory());
+            el.shadowYRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
+        if (el.shadowBlurRange) {
+            el.shadowBlurRange.addEventListener('input', (e) => {
+                activeStyle.shadowBlur = parseInt(e.target.value, 10);
+                if (el.shadowBlurDisplay) el.shadowBlurDisplay.textContent = activeStyle.shadowBlur;
+                updateLiveCaptionOverlay();
+            });
+            el.shadowBlurRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        // Neon Glow
         if (el.glowToggle) {
             el.glowToggle.addEventListener('change', (e) => {
                 pushHistory();
                 activeStyle.glowEnabled = e.target.checked;
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         }
 
@@ -2260,24 +2641,144 @@
                 activeStyle.glowColor = e.target.value;
                 updateLiveCaptionOverlay();
             });
-            el.glowColorPicker.addEventListener('change', () => pushHistory());
+            el.glowColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        if (el.glowIntensityRange) {
-            el.glowIntensityRange.addEventListener('input', (e) => {
-                activeStyle.glowIntensity = parseInt(e.target.value, 10);
-                if (el.glowIntensityDisplay) el.glowIntensityDisplay.textContent = activeStyle.glowIntensity;
+        if (el.glowBlurRange) {
+            el.glowBlurRange.addEventListener('input', (e) => {
+                activeStyle.glowBlur = parseInt(e.target.value, 10);
+                if (el.glowBlurDisplay) el.glowBlurDisplay.textContent = activeStyle.glowBlur;
                 updateLiveCaptionOverlay();
             });
-            el.glowIntensityRange.addEventListener('change', () => pushHistory());
+            el.glowBlurRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
-        // Background Box
+        if (el.glowSpreadRange) {
+            el.glowSpreadRange.addEventListener('input', (e) => {
+                activeStyle.glowSpread = parseInt(e.target.value, 10);
+                if (el.glowSpreadDisplay) el.glowSpreadDisplay.textContent = activeStyle.glowSpread;
+                updateLiveCaptionOverlay();
+            });
+            el.glowSpreadRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        // 3D Extrusion Shadow
+        if (el.threeDShadowToggle) {
+            el.threeDShadowToggle.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.threeDShadowEnabled = e.target.checked;
+                if (el.threeDShadowControls) {
+                    el.threeDShadowControls.style.display = e.target.checked ? 'flex' : 'none';
+                }
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.threeDDepthRange) {
+            el.threeDDepthRange.addEventListener('input', (e) => {
+                activeStyle.threeDDepth = parseInt(e.target.value, 10);
+                if (el.threeDDepthDisplay) el.threeDDepthDisplay.textContent = activeStyle.threeDDepth;
+                updateLiveCaptionOverlay();
+            });
+            el.threeDDepthRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.threeDColorPicker) {
+            el.threeDColorPicker.addEventListener('input', (e) => {
+                activeStyle.threeDColor = e.target.value;
+                updateLiveCaptionOverlay();
+            });
+            el.threeDColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        // --- 6. Word Pill Background & Box ---
+        if (el.wordPillToggle) {
+            el.wordPillToggle.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.wordPillEnabled = e.target.checked;
+                if (el.wordPillControlsGroup) {
+                    el.wordPillControlsGroup.style.display = e.target.checked ? 'flex' : 'none';
+                }
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.wordBoxColorPicker) {
+            el.wordBoxColorPicker.addEventListener('input', (e) => {
+                activeStyle.wordPillColor = e.target.value;
+                activeStyle.wordBoxColor = e.target.value;
+                if (el.wordBoxColorHex) {
+                    el.wordBoxColorHex.textContent = e.target.value.toUpperCase();
+                    el.wordBoxColorHex.style.color = e.target.value;
+                }
+                updateLiveCaptionOverlay();
+            });
+            el.wordBoxColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.pillRadiusRange) {
+            el.pillRadiusRange.addEventListener('input', (e) => {
+                activeStyle.wordPillRadius = parseInt(e.target.value, 10);
+                if (el.pillRadiusDisplay) el.pillRadiusDisplay.textContent = activeStyle.wordPillRadius;
+                updateLiveCaptionOverlay();
+            });
+            el.pillRadiusRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.pillPaddingXRange) {
+            el.pillPaddingXRange.addEventListener('input', (e) => {
+                activeStyle.wordPillPaddingX = parseInt(e.target.value, 10);
+                if (el.pillPaddingXDisplay) el.pillPaddingXDisplay.textContent = activeStyle.wordPillPaddingX;
+                updateLiveCaptionOverlay();
+            });
+            el.pillPaddingXRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.pillPaddingYRange) {
+            el.pillPaddingYRange.addEventListener('input', (e) => {
+                activeStyle.wordPillPaddingY = parseInt(e.target.value, 10);
+                if (el.pillPaddingYDisplay) el.pillPaddingYDisplay.textContent = activeStyle.wordPillPaddingY;
+                updateLiveCaptionOverlay();
+            });
+            el.pillPaddingYRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        // Full Line Box Mode
         if (el.bgModeSelect) {
             el.bgModeSelect.addEventListener('change', (e) => {
                 pushHistory();
                 activeStyle.bgMode = e.target.value;
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         }
 
@@ -2286,7 +2787,10 @@
                 activeStyle.bgColor = e.target.value;
                 updateLiveCaptionOverlay();
             });
-            el.bgColorPicker.addEventListener('change', () => pushHistory());
+            el.bgColorPicker.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
         }
 
         if (el.bgOpacityRange) {
@@ -2295,16 +2799,10 @@
                 if (el.bgOpacityDisplay) el.bgOpacityDisplay.textContent = activeStyle.bgOpacity;
                 updateLiveCaptionOverlay();
             });
-            el.bgOpacityRange.addEventListener('change', () => pushHistory());
-        }
-
-        if (el.bgPaddingRange) {
-            el.bgPaddingRange.addEventListener('input', (e) => {
-                activeStyle.bgPadding = parseInt(e.target.value, 10);
-                if (el.bgPaddingDisplay) el.bgPaddingDisplay.textContent = activeStyle.bgPadding;
-                updateLiveCaptionOverlay();
+            el.bgOpacityRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
             });
-            el.bgPaddingRange.addEventListener('change', () => pushHistory());
         }
 
         if (el.bgRadiusRange) {
@@ -2313,7 +2811,54 @@
                 if (el.bgRadiusDisplay) el.bgRadiusDisplay.textContent = activeStyle.bgRadius;
                 updateLiveCaptionOverlay();
             });
-            el.bgRadiusRange.addEventListener('change', () => pushHistory());
+            el.bgRadiusRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.bgPaddingRange) {
+            el.bgPaddingRange.addEventListener('input', (e) => {
+                activeStyle.bgPadding = parseInt(e.target.value, 10);
+                if (el.bgPaddingDisplay) el.bgPaddingDisplay.textContent = activeStyle.bgPadding;
+                updateLiveCaptionOverlay();
+            });
+            el.bgPaddingRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        // --- 7. Animation Controls ---
+        if (el.animationTypeSelect) {
+            el.animationTypeSelect.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.animation = e.target.value;
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+                showToast(`Animation: ${e.target.options[e.target.selectedIndex].text}`, 'info', 1200);
+            });
+        }
+
+        if (el.animDurationRange) {
+            el.animDurationRange.addEventListener('input', (e) => {
+                activeStyle.animDuration = parseFloat(e.target.value) || 0.35;
+                if (el.animDurationDisplay) el.animDurationDisplay.textContent = activeStyle.animDuration.toFixed(2);
+                updateLiveCaptionOverlay();
+            });
+            el.animDurationRange.addEventListener('change', () => {
+                pushHistory();
+                debouncedSaveCaptionState(800);
+            });
+        }
+
+        if (el.animEasingSelect) {
+            el.animEasingSelect.addEventListener('change', (e) => {
+                pushHistory();
+                activeStyle.animEasing = e.target.value;
+                updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
+            });
         }
 
         // Casing Buttons
@@ -2324,55 +2869,54 @@
                 [el.caseUpperBtn, el.caseTitleBtn, el.caseNormalBtn].forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 activeStyle.textCase = btn.getAttribute('data-case');
+                activeStyle.isUppercase = activeStyle.textCase === 'uppercase';
+                if (el.uppercaseToggle) el.uppercaseToggle.checked = activeStyle.isUppercase;
                 updateLiveCaptionOverlay();
+                debouncedSaveCaptionState(800);
             });
         });
-
-        // Word Pill Accent Color
-        if (el.wordBoxColorPicker) {
-            el.wordBoxColorPicker.addEventListener('input', (e) => {
-                activeStyle.wordBoxColor = e.target.value;
-                if (el.wordBoxColorHex) {
-                    el.wordBoxColorHex.textContent = e.target.value.toUpperCase();
-                    el.wordBoxColorHex.style.color = e.target.value;
-                }
-                updateLiveCaptionOverlay();
-            });
-            el.wordBoxColorPicker.addEventListener('change', () => pushHistory());
-        }
-
-        // Animation
-        if (el.animationTypeSelect) {
-            el.animationTypeSelect.addEventListener('change', (e) => {
-                pushHistory();
-                activeStyle.animation = e.target.value;
-                updateLiveCaptionOverlay();
-                showToast(`Animation: ${e.target.options[e.target.selectedIndex].text}`, 'info', 1200);
-            });
-        }
-
-        // Animation Speed
-        if (el.animationSpeedRange) {
-            el.animationSpeedRange.addEventListener('input', (e) => {
-                const spd = parseFloat(e.target.value) || 1.0;
-                activeStyle.animationSpeed = spd;
-                if (el.animationSpeedDisplay) el.animationSpeedDisplay.textContent = spd.toFixed(1);
-                updateLiveCaptionOverlay();
-            });
-            el.animationSpeedRange.addEventListener('change', () => pushHistory());
-        }
     }
 
     function applyStyleToControls(st) {
-        if (el.fontFamilySelect) el.fontFamilySelect.value = st.fontFamily || 'Inter';
-        if (el.fontWeightSelect) el.fontWeightSelect.value = st.fontWeight || '700';
+        // Typography & Font
+        if (el.fontFamilySelect) el.fontFamilySelect.value = st.fontFamily || 'Montserrat';
+        if (el.accentFontFamilySelect) el.accentFontFamilySelect.value = st.accentFontFamily || st.fontFamily || 'Montserrat';
+        if (el.fontWeightSelect) el.fontWeightSelect.value = st.fontWeight || '800';
         if (el.fontSizeRange) el.fontSizeRange.value = st.fontSize || 42;
         if (el.fontSizeDisplay) el.fontSizeDisplay.textContent = st.fontSize || 42;
+        if (el.italicToggle) el.italicToggle.checked = Boolean(st.isItalic);
+        if (el.uppercaseToggle) el.uppercaseToggle.checked = st.isUppercase !== undefined ? Boolean(st.isUppercase) : (st.textCase === 'uppercase');
         if (el.letterSpacingRange) el.letterSpacingRange.value = st.letterSpacing || 0;
         if (el.letterSpacingDisplay) el.letterSpacingDisplay.textContent = st.letterSpacing || 0;
         if (el.lineHeightRange) el.lineHeightRange.value = st.lineHeight || 1.2;
-        if (el.lineHeightDisplay) el.lineHeightDisplay.textContent = (st.lineHeight || 1.2).toFixed(1);
+        if (el.lineHeightDisplay) el.lineHeightDisplay.textContent = (st.lineHeight || 1.2).toFixed(2);
+        if (el.visualHierarchyToggle) el.visualHierarchyToggle.checked = Boolean(st.visualHierarchy || st.twoLineHierarchy);
 
+        // Location & Anchor
+        if (el.posYPercentRange) el.posYPercentRange.value = st.posYPercent !== undefined ? st.posYPercent : 82;
+        if (el.posYPercentDisplay) el.posYPercentDisplay.textContent = st.posYPercent !== undefined ? st.posYPercent : 82;
+        if (el.posXPercentRange) el.posXPercentRange.value = st.posXPercent !== undefined ? st.posXPercent : 50;
+        if (el.posXPercentDisplay) el.posXPercentDisplay.textContent = st.posXPercent !== undefined ? st.posXPercent : 50;
+        if (el.captionTiltRange) el.captionTiltRange.value = st.tiltRotation !== undefined ? st.tiltRotation : (st.tiltAngle || 0);
+        if (el.captionTiltDisplay) el.captionTiltDisplay.textContent = st.tiltRotation !== undefined ? st.tiltRotation : (st.tiltAngle || 0);
+        if (el.maxLinesSelect) el.maxLinesSelect.value = st.maxLines || '2';
+        if (el.captionScaleSlider) el.captionScaleSlider.value = st.scale || 100;
+        if (el.captionScaleDisplay) el.captionScaleDisplay.textContent = st.scale || 100;
+
+        // Quick Anchor buttons active state
+        const anchor = st.quickAnchor || (st.posYPercent <= 25 ? 'top' : (st.posYPercent >= 70 ? 'bottom' : 'middle'));
+        if (el.posTopBtn) el.posTopBtn.classList.toggle('active', anchor === 'top');
+        if (el.posMiddleBtn) el.posMiddleBtn.classList.toggle('active', anchor === 'middle');
+        if (el.posBottomBtn) el.posBottomBtn.classList.toggle('active', anchor === 'bottom');
+        if (el.posCustomBtn) el.posCustomBtn.classList.toggle('active', anchor === 'custom');
+
+        // Alignment buttons
+        const align = st.textAlign || 'center';
+        if (el.alignLeftBtn) el.alignLeftBtn.classList.toggle('active', align === 'left');
+        if (el.alignCenterBtn) el.alignCenterBtn.classList.toggle('active', align === 'center');
+        if (el.alignRightBtn) el.alignRightBtn.classList.toggle('active', align === 'right');
+
+        // Colors
         if (el.textColorPicker) el.textColorPicker.value = st.textColor || '#FFFFFF';
         if (el.textColorHex) el.textColorHex.textContent = (st.textColor || '#FFFFFF').toUpperCase();
         if (el.activeWordColorPicker) el.activeWordColorPicker.value = st.activeWordColor || '#10B981';
@@ -2380,45 +2924,92 @@
             el.activeWordColorHex.textContent = (st.activeWordColor || '#10B981').toUpperCase();
             el.activeWordColorHex.style.color = st.activeWordColor || '#10B981';
         }
-        if (el.wordBoxColorPicker) el.wordBoxColorPicker.value = st.wordBoxColor || '#10B981';
-        if (el.wordBoxColorHex) {
-            el.wordBoxColorHex.textContent = (st.wordBoxColor || '#10B981').toUpperCase();
-            el.wordBoxColorHex.style.color = st.wordBoxColor || '#10B981';
-        }
+        if (el.inactiveWordColorPicker) el.inactiveWordColorPicker.value = st.inactiveWordColor || '#9CA3AF';
+        if (el.inactiveWordColorHex) el.inactiveWordColorHex.textContent = (st.inactiveWordColor || '#9CA3AF').toUpperCase();
+        if (el.inactiveWordOpacityRange) el.inactiveWordOpacityRange.value = st.inactiveWordOpacity !== undefined ? st.inactiveWordOpacity : 100;
+        if (el.inactiveWordOpacityDisplay) el.inactiveWordOpacityDisplay.textContent = st.inactiveWordOpacity !== undefined ? st.inactiveWordOpacity : 100;
         if (el.textOpacityRange) el.textOpacityRange.value = st.textOpacity !== undefined ? st.textOpacity : 100;
         if (el.textOpacityDisplay) el.textOpacityDisplay.textContent = st.textOpacity !== undefined ? st.textOpacity : 100;
 
-        // Animation selection mapping
+        // Gradient Fill
+        if (el.gradientFillToggle) el.gradientFillToggle.checked = Boolean(st.gradientEnabled);
+        if (el.gradientControlsGroup) el.gradientControlsGroup.style.display = st.gradientEnabled ? 'flex' : 'none';
+        if (el.gradStartColorPicker) el.gradStartColorPicker.value = st.gradStartColor || '#F59E0B';
+        if (el.gradEndColorPicker) el.gradEndColorPicker.value = st.gradEndColor || '#EF4444';
+        if (el.gradAngleRange) el.gradAngleRange.value = st.gradAngle !== undefined ? st.gradAngle : 90;
+        if (el.gradAngleDisplay) el.gradAngleDisplay.textContent = st.gradAngle !== undefined ? st.gradAngle : 90;
+
+        // Stroke
+        if (el.strokeToggle) el.strokeToggle.checked = Boolean(st.strokeEnabled !== undefined ? st.strokeEnabled : (st.strokeWidth > 0));
+        if (el.strokeColorPicker) el.strokeColorPicker.value = st.strokeColor || '#000000';
+        if (el.strokeColorHex) el.strokeColorHex.textContent = (st.strokeColor || '#000000').toUpperCase();
+        if (el.strokeWidthRange) el.strokeWidthRange.value = st.strokeWidth !== undefined ? st.strokeWidth : 3;
+        if (el.strokeWidthDisplay) el.strokeWidthDisplay.textContent = st.strokeWidth !== undefined ? st.strokeWidth : 3;
+
+        // Shadow, Glow & 3D Extrusion
+        if (el.shadowToggle) el.shadowToggle.checked = Boolean(st.shadowEnabled);
+        if (el.shadowColorPicker) el.shadowColorPicker.value = st.shadowColor || '#000000';
+        if (el.shadowXRange) el.shadowXRange.value = st.shadowX !== undefined ? st.shadowX : 0;
+        if (el.shadowXDisplay) el.shadowXDisplay.textContent = st.shadowX !== undefined ? st.shadowX : 0;
+        if (el.shadowYRange) el.shadowYRange.value = st.shadowY !== undefined ? st.shadowY : 3;
+        if (el.shadowYDisplay) el.shadowYDisplay.textContent = st.shadowY !== undefined ? st.shadowY : 3;
+        if (el.shadowBlurRange) el.shadowBlurRange.value = st.shadowBlur !== undefined ? st.shadowBlur : 8;
+        if (el.shadowBlurDisplay) el.shadowBlurDisplay.textContent = st.shadowBlur !== undefined ? st.shadowBlur : 8;
+
+        if (el.glowToggle) el.glowToggle.checked = Boolean(st.glowEnabled);
+        if (el.glowColorPicker) el.glowColorPicker.value = st.glowColor || '#10B981';
+        if (el.glowBlurRange) el.glowBlurRange.value = st.glowBlur !== undefined ? st.glowBlur : (st.glowIntensity || 14);
+        if (el.glowBlurDisplay) el.glowBlurDisplay.textContent = st.glowBlur !== undefined ? st.glowBlur : (st.glowIntensity || 14);
+        if (el.glowSpreadRange) el.glowSpreadRange.value = st.glowSpread !== undefined ? st.glowSpread : 4;
+        if (el.glowSpreadDisplay) el.glowSpreadDisplay.textContent = st.glowSpread !== undefined ? st.glowSpread : 4;
+
+        if (el.threeDShadowToggle) el.threeDShadowToggle.checked = Boolean(st.threeDShadowEnabled || st.threeDShadow);
+        if (el.threeDShadowControls) el.threeDShadowControls.style.display = (st.threeDShadowEnabled || st.threeDShadow) ? 'flex' : 'none';
+        if (el.threeDDepthRange) el.threeDDepthRange.value = st.threeDDepth !== undefined ? st.threeDDepth : 4;
+        if (el.threeDDepthDisplay) el.threeDDepthDisplay.textContent = st.threeDDepth !== undefined ? st.threeDDepth : 4;
+        if (el.threeDColorPicker) el.threeDColorPicker.value = st.threeDColor || '#000000';
+
+        // Word Pill Background Accent
+        if (el.wordPillToggle) el.wordPillToggle.checked = Boolean(st.wordPillEnabled || st.bgMode === 'highlight');
+        if (el.wordPillControlsGroup) el.wordPillControlsGroup.style.display = (st.wordPillEnabled || st.bgMode === 'highlight') ? 'flex' : 'none';
+        if (el.wordBoxColorPicker) el.wordBoxColorPicker.value = st.wordPillColor || st.wordBoxColor || '#10B981';
+        if (el.wordBoxColorHex) {
+            const pillHex = (st.wordPillColor || st.wordBoxColor || '#10B981').toUpperCase();
+            el.wordBoxColorHex.textContent = pillHex;
+            el.wordBoxColorHex.style.color = pillHex;
+        }
+        if (el.pillRadiusRange) el.pillRadiusRange.value = st.wordPillRadius !== undefined ? st.wordPillRadius : (st.bgRadius || 8);
+        if (el.pillRadiusDisplay) el.pillRadiusDisplay.textContent = st.wordPillRadius !== undefined ? st.wordPillRadius : (st.bgRadius || 8);
+        if (el.pillPaddingXRange) el.pillPaddingXRange.value = st.wordPillPaddingX !== undefined ? st.wordPillPaddingX : 12;
+        if (el.pillPaddingXDisplay) el.pillPaddingXDisplay.textContent = st.wordPillPaddingX !== undefined ? st.wordPillPaddingX : 12;
+        if (el.pillPaddingYRange) el.pillPaddingYRange.value = st.wordPillPaddingY !== undefined ? st.wordPillPaddingY : 4;
+        if (el.pillPaddingYDisplay) el.pillPaddingYDisplay.textContent = st.wordPillPaddingY !== undefined ? st.wordPillPaddingY : 4;
+
+        // Full Line Box Mode
+        if (el.bgModeSelect) el.bgModeSelect.value = st.bgMode || 'none';
+        if (el.bgColorPicker) el.bgColorPicker.value = st.bgColor || '#000000';
+        if (el.bgOpacityRange) el.bgOpacityRange.value = st.bgOpacity !== undefined ? st.bgOpacity : 0;
+        if (el.bgOpacityDisplay) el.bgOpacityDisplay.textContent = st.bgOpacity !== undefined ? st.bgOpacity : 0;
+        if (el.bgRadiusRange) el.bgRadiusRange.value = st.bgRadius !== undefined ? st.bgRadius : 8;
+        if (el.bgRadiusDisplay) el.bgRadiusDisplay.textContent = st.bgRadius !== undefined ? st.bgRadius : 8;
+        if (el.bgPaddingRange) el.bgPaddingRange.value = st.bgPadding !== undefined ? st.bgPadding : 10;
+        if (el.bgPaddingDisplay) el.bgPaddingDisplay.textContent = st.bgPadding !== undefined ? st.bgPadding : 10;
+
+        // Animation Type
         if (el.animationTypeSelect) {
-            const rawAnim = (st.animation || 'color_karaoke').toLowerCase().replace('-', '_');
-            const animAliases = {
-                'pop': 'soft_pop',
-                'fade_in': 'smooth_fade',
-                'fade': 'smooth_fade',
-                'bounce': 'soft_pop',
-                'karaoke': 'color_karaoke',
-                'word_pill': 'active_word_pill',
-                'zoom': 'emphasis_scale',
-                'scale': 'emphasis_scale'
-            };
-            const targetVal = animAliases[rawAnim] || rawAnim;
-            let matched = false;
-            for (let i = 0; i < el.animationTypeSelect.options.length; i++) {
-                if (el.animationTypeSelect.options[i].value === targetVal) {
-                    el.animationTypeSelect.selectedIndex = i;
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched && el.animationTypeSelect.options.length > 0) {
-                el.animationTypeSelect.value = 'color_karaoke';
+            const rawAnim = st.animation || 'popInSpring';
+            el.animationTypeSelect.value = rawAnim;
+            if (!el.animationTypeSelect.value && el.animationTypeSelect.options.length > 0) {
+                el.animationTypeSelect.selectedIndex = 0;
             }
         }
-
-        if (el.animationSpeedRange) {
-            const spd = st.animationSpeed || st.animation_speed || 1.0;
-            el.animationSpeedRange.value = spd;
-            if (el.animationSpeedDisplay) el.animationSpeedDisplay.textContent = Number(spd).toFixed(1);
+        if (el.animDurationRange) {
+            const dur = st.animDuration !== undefined ? st.animDuration : 0.35;
+            el.animDurationRange.value = dur;
+            if (el.animDurationDisplay) el.animDurationDisplay.textContent = Number(dur).toFixed(2);
+        }
+        if (el.animEasingSelect) {
+            el.animEasingSelect.value = st.animEasing || 'spring';
         }
 
         // Casing buttons
@@ -2427,35 +3018,7 @@
         if (el.caseTitleBtn) el.caseTitleBtn.classList.toggle('active', currentCase === 'capitalize' || currentCase === 'title');
         if (el.caseNormalBtn) el.caseNormalBtn.classList.toggle('active', currentCase === 'normal' || currentCase === 'lowercase');
 
-        if (el.strokeColorPicker) el.strokeColorPicker.value = st.strokeColor || '#000000';
-        if (el.strokeColorHex) el.strokeColorHex.textContent = (st.strokeColor || '#000000').toUpperCase();
-        if (el.strokeWidthRange) el.strokeWidthRange.value = st.strokeEnabled ? (st.strokeWidth || 3) : 0;
-        if (el.strokeWidthDisplay) el.strokeWidthDisplay.textContent = st.strokeEnabled ? (st.strokeWidth || 3) : 0;
-
-        if (el.shadowToggle) el.shadowToggle.checked = Boolean(st.shadowEnabled);
-        if (el.shadowColorPicker) el.shadowColorPicker.value = st.shadowColor || '#000000';
-        if (el.shadowBlurRange) el.shadowBlurRange.value = st.shadowBlur !== undefined ? st.shadowBlur : 6;
-        if (el.shadowBlurDisplay) el.shadowBlurDisplay.textContent = st.shadowBlur !== undefined ? st.shadowBlur : 6;
-        if (el.shadowYRange) el.shadowYRange.value = st.shadowY !== undefined ? st.shadowY : 2;
-        if (el.shadowYDisplay) el.shadowYDisplay.textContent = st.shadowY !== undefined ? st.shadowY : 2;
-
-        if (el.glowToggle) el.glowToggle.checked = Boolean(st.glowEnabled);
-        if (el.glowColorPicker) el.glowColorPicker.value = st.glowColor || '#10B981';
-        if (el.glowIntensityRange) el.glowIntensityRange.value = st.glowIntensity !== undefined ? st.glowIntensity : 12;
-        if (el.glowIntensityDisplay) el.glowIntensityDisplay.textContent = st.glowIntensity !== undefined ? st.glowIntensity : 12;
-
-        if (el.bgModeSelect) el.bgModeSelect.value = st.bgMode || 'none';
-        if (el.bgColorPicker) el.bgColorPicker.value = st.bgColor || '#000000';
-        if (el.bgOpacityRange) el.bgOpacityRange.value = st.bgOpacity !== undefined ? st.bgOpacity : 0;
-        if (el.bgOpacityDisplay) el.bgOpacityDisplay.textContent = st.bgOpacity !== undefined ? st.bgOpacity : 0;
-
-        if (el.posYPercentRange) el.posYPercentRange.value = st.posYPercent || 80;
-        if (el.posYPercentDisplay) el.posYPercentDisplay.textContent = st.posYPercent || 80;
-        if (el.posXPercentRange) el.posXPercentRange.value = st.posXPercent || 50;
-        if (el.posXPercentDisplay) el.posXPercentDisplay.textContent = st.posXPercent || 50;
-        if (el.captionScaleSlider) el.captionScaleSlider.value = st.scale || 100;
-        if (el.captionScaleDisplay) el.captionScaleDisplay.textContent = st.scale || 100;
-
+        syncFontAvailabilityIndicator(st.fontFamily || 'Montserrat');
         updateMetaBadge();
     }
 
@@ -2491,8 +3054,17 @@
                 if (res.success && res.captions && res.captions.length > 0) {
                     pushHistory();
                     state.captions = res.captions;
+                    toggleViewMode('transcript_editor');
+                    renderTranscriptCards();
+                    updateTopGenerateButtonState();
                     showToast(`Successfully imported ${res.captions.length} captions!`, 'success', 3000);
+                    if (state.videoElement && state.captions[0]) {
+                        state.videoElement.currentTime = state.captions[0].start;
+                    }
                     updateLiveCaptionOverlay();
+                    if (typeof debouncedSaveCaptionState === 'function') {
+                        debouncedSaveCaptionState(300);
+                    }
                 } else {
                     showToast(res.error || 'Failed to import captions', 'error');
                 }
@@ -2587,14 +3159,17 @@
         const style = el.genStyleSelect ? el.genStyleSelect.value : 'viral';
         const model = el.genModelSelect ? el.genModelSelect.value : 'base';
 
-        if (el.genProgressPanel) el.genProgressPanel.style.display = 'flex';
-        if (el.genReadyPanel) el.genReadyPanel.style.display = 'none';
-        if (el.genProgressStatus) {
-            el.genProgressStatus.textContent = language === 'hinglish' ?
+        // Close modal and switch directly to Transcript Editor with sleek live progress state!
+        closeGenerateModal();
+        toggleViewMode('transcript_editor');
+        if (el.transcriptGenProgressPanel) el.transcriptGenProgressPanel.style.display = 'flex';
+        if (el.transcriptCardsContainer) el.transcriptCardsContainer.style.display = 'none';
+        if (el.transcriptEmptyState) el.transcriptEmptyState.style.display = 'none';
+        if (el.transcriptGenStatusText) {
+            el.transcriptGenStatusText.textContent = language === 'hinglish' ?
                 'Transcribing audio with Whisper AI & transliterating to Hinglish...' :
                 'Transcribing audio with Whisper AI...';
         }
-        if (el.genStartBtn) el.genStartBtn.disabled = true;
 
         fetch('/api/caption-studio/auto-caption', {
             method: 'POST',
@@ -2609,31 +3184,36 @@
         })
         .then(r => r.json())
         .then(res => {
+            if (el.transcriptGenProgressPanel) el.transcriptGenProgressPanel.style.display = 'none';
             if (res.success && res.captions && res.captions.length > 0) {
+                pushHistory();
+                state.captions = res.captions;
                 pendingGeneratedCaptions = res.captions;
-                if (el.genProgressPanel) el.genProgressPanel.style.display = 'none';
-                if (el.genStartBtn) el.genStartBtn.style.display = 'none';
-                if (el.genReadyPanel) el.genReadyPanel.style.display = 'flex';
-                if (el.genReadyCountText) {
-                    el.genReadyCountText.textContent = `✓ Generated ${res.captions.length} Captions!`;
+                if (el.transcriptCardsContainer) el.transcriptCardsContainer.style.display = 'flex';
+                renderTranscriptCards();
+                updateTopGenerateButtonState();
+
+                if (state.videoElement && state.captions[0]) {
+                    state.videoElement.currentTime = state.captions[0].start;
                 }
-                if (el.genPreviewBox) {
-                    const sampleLines = res.captions.slice(0, 4).map(c => `<b>[${c.start.toFixed(1)}s - ${c.end.toFixed(1)}s]</b> ${c.text}`).join('<br>');
-                    el.genPreviewBox.innerHTML = sampleLines + (res.captions.length > 4 ? `<div style="margin-top:4px; opacity:0.75;"><i>+ ${res.captions.length - 4} more captions ready to apply</i></div>` : '');
+                updateLiveCaptionOverlay();
+                showToast(`✓ Generated ${res.captions.length} captions!`, 'success', 3500);
+                if (typeof debouncedSaveCaptionState === 'function') {
+                    debouncedSaveCaptionState(300);
                 }
-                if (el.genApplyBtn) el.genApplyBtn.style.display = 'inline-flex';
-                if (window.lucide) window.lucide.createIcons();
-                showToast(`${res.captions.length} captions generated! Click "Apply Captions".`, 'success', 3000);
             } else {
                 showToast(res.error || 'Whisper transcription failed', 'error');
-                if (el.genProgressPanel) el.genProgressPanel.style.display = 'none';
-                if (el.genStartBtn) el.genStartBtn.disabled = false;
+                if (state.captions.length === 0 && el.transcriptEmptyState) {
+                    el.transcriptEmptyState.style.display = 'flex';
+                }
             }
         })
         .catch(err => {
+            if (el.transcriptGenProgressPanel) el.transcriptGenProgressPanel.style.display = 'none';
+            if (state.captions.length === 0 && el.transcriptEmptyState) {
+                el.transcriptEmptyState.style.display = 'flex';
+            }
             showToast(`Auto-caption error: ${err.message}`, 'error');
-            if (el.genProgressPanel) el.genProgressPanel.style.display = 'none';
-            if (el.genStartBtn) el.genStartBtn.disabled = false;
         });
     }
 
@@ -2642,6 +3222,10 @@
         pushHistory();
         state.captions = pendingGeneratedCaptions;
         closeGenerateModal();
+
+        toggleViewMode('transcript_editor');
+        renderTranscriptCards();
+        updateTopGenerateButtonState();
 
         // Seek video or render first card so user immediately sees captions
         if (state.videoElement && state.captions[0]) {
@@ -2867,6 +3451,648 @@
     }
 
     // =========================================================================
+    // 12c. DYNAMIC CAPTION TRANSCRIPT EDITOR & REAL-TIME CONTROLS
+    // =========================================================================
+
+    function formatTimestamp(sec) {
+        if (isNaN(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        const ms = Math.floor((sec % 1) * 100);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+    }
+
+    function parseTimestamp(str) {
+        if (!str) return 0;
+        str = String(str).trim().replace('s', '');
+        if (str.includes(':')) {
+            const parts = str.split(':');
+            const m = parseFloat(parts[0]) || 0;
+            const s = parseFloat(parts[1]) || 0;
+            return Math.max(0, m * 60 + s);
+        }
+        const val = parseFloat(str);
+        return isNaN(val) ? 0 : Math.max(0, val);
+    }
+
+    function toggleViewMode(targetMode) {
+        const mode = targetMode || (state.activeViewMode === 'transcript_editor' ? 'presets_styling' : 'transcript_editor');
+        state.activeViewMode = mode;
+
+        if (mode === 'transcript_editor') {
+            if (el.colPresets) el.colPresets.style.display = 'none';
+            if (el.colSettings) el.colSettings.style.display = 'none';
+            if (el.colTranscriptEditor) el.colTranscriptEditor.style.display = 'flex';
+            renderTranscriptCards();
+        } else {
+            if (el.colTranscriptEditor) el.colTranscriptEditor.style.display = 'none';
+            if (el.colPresets) el.colPresets.style.display = '';
+            if (el.colSettings) el.colSettings.style.display = '';
+        }
+
+        updateTopGenerateButtonState();
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function updateTopGenerateButtonState() {
+        if (!el.generateCaptionsTopBtn) return;
+        const hasCaptions = state.captions && state.captions.length > 0;
+        if (hasCaptions) {
+            if (state.activeViewMode === 'transcript_editor') {
+                el.generateCaptionsTopBtn.innerHTML = `
+                    <svg data-lucide="sliders-horizontal" width="15" height="15" style="color:var(--primary);"></svg>
+                    <span>Edit Style & Presets</span>
+                `;
+                el.generateCaptionsTopBtn.title = 'Switch to Styling & Presets';
+            } else {
+                el.generateCaptionsTopBtn.innerHTML = `
+                    <svg data-lucide="file-text" width="15" height="15" style="color:var(--primary);"></svg>
+                    <span>Caption Editor</span>
+                `;
+                el.generateCaptionsTopBtn.title = 'Switch to Caption Transcript Editor';
+            }
+        } else {
+            el.generateCaptionsTopBtn.innerHTML = `
+                <svg data-lucide="sparkles" width="15" height="15" style="color:var(--primary);"></svg>
+                <span>Generate Caption</span>
+            `;
+            el.generateCaptionsTopBtn.title = 'Generate Captions using AI';
+        }
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function initTranscriptEditorSystem() {
+        if (el.openTranscriptFromPresetsBtn) {
+            el.openTranscriptFromPresetsBtn.addEventListener('click', () => toggleViewMode('transcript_editor'));
+        }
+        if (el.openTranscriptFromSettingsBtn) {
+            el.openTranscriptFromSettingsBtn.addEventListener('click', () => toggleViewMode('transcript_editor'));
+        }
+        if (el.backToPresetsBtn) {
+            el.backToPresetsBtn.addEventListener('click', () => toggleViewMode('presets_styling'));
+        }
+
+        // Toggle Search & Replace Bar
+        if (el.toggleSearchReplaceBtn) {
+            el.toggleSearchReplaceBtn.addEventListener('click', () => {
+                if (!el.transcriptSearchReplaceBar) return;
+                const isHidden = el.transcriptSearchReplaceBar.style.display === 'none';
+                el.transcriptSearchReplaceBar.style.display = isHidden ? 'flex' : 'none';
+                if (isHidden && el.transcriptFindInput) {
+                    el.transcriptFindInput.focus();
+                }
+            });
+        }
+
+        if (el.closeSearchBarBtn) {
+            el.closeSearchBarBtn.addEventListener('click', () => {
+                if (el.transcriptSearchReplaceBar) el.transcriptSearchReplaceBar.style.display = 'none';
+                searchTranscriptText('');
+            });
+        }
+
+        if (el.transcriptFindInput) {
+            el.transcriptFindInput.addEventListener('input', (e) => {
+                searchTranscriptText(e.target.value);
+            });
+        }
+
+        if (el.replaceAllBtn) {
+            el.replaceAllBtn.addEventListener('click', () => {
+                const findStr = el.transcriptFindInput ? el.transcriptFindInput.value : '';
+                const replaceStr = el.transcriptReplaceInput ? el.transcriptReplaceInput.value : '';
+                replaceAllTranscriptText(findStr, replaceStr);
+            });
+        }
+
+        if (el.replaceNextBtn) {
+            el.replaceNextBtn.addEventListener('click', () => {
+                const findStr = el.transcriptFindInput ? el.transcriptFindInput.value : '';
+                const replaceStr = el.transcriptReplaceInput ? el.transcriptReplaceInput.value : '';
+                replaceNextTranscriptText(findStr, replaceStr);
+            });
+        }
+
+        // Add Line Button
+        if (el.addTranscriptLineBtn) {
+            el.addTranscriptLineBtn.addEventListener('click', () => addNewTranscriptLine());
+        }
+
+        // Empty state buttons
+        if (el.emptyGenCaptionsBtn) {
+            el.emptyGenCaptionsBtn.addEventListener('click', () => openGenerateModal());
+        }
+        if (el.emptyImportCaptionsBtn) {
+            el.emptyImportCaptionsBtn.addEventListener('click', () => {
+                if (el.captionFileInput) el.captionFileInput.click();
+            });
+        }
+
+        // Toolbar buttons
+        if (el.transcriptRegenBtn) {
+            el.transcriptRegenBtn.addEventListener('click', () => openGenerateModal());
+        }
+        if (el.transcriptExportSrtBtn) {
+            el.transcriptExportSrtBtn.addEventListener('click', () => exportSrtToFile());
+        }
+    }
+
+    function renderTranscriptCards() {
+        if (!el.transcriptCardsContainer) return;
+        const total = state.captions ? state.captions.length : 0;
+        if (el.transcriptCountBadge) {
+            el.transcriptCountBadge.textContent = `${total} ${total === 1 ? 'Segment' : 'Segments'}`;
+        }
+
+        if (total === 0) {
+            if (el.transcriptEmptyState) el.transcriptEmptyState.style.display = 'flex';
+            if (el.transcriptCardsContainer) el.transcriptCardsContainer.style.display = 'none';
+            return;
+        }
+
+        if (el.transcriptEmptyState) el.transcriptEmptyState.style.display = 'none';
+        if (el.transcriptCardsContainer) el.transcriptCardsContainer.style.display = 'flex';
+
+        el.transcriptCardsContainer.innerHTML = '';
+
+        state.captions.forEach((cap, idx) => {
+            const card = document.createElement('div');
+            card.className = 'transcript-segment-card';
+            card.id = `transcriptCard_${idx}`;
+            card.setAttribute('data-idx', idx);
+
+            const durationSec = Math.max(0, cap.end - cap.start).toFixed(2);
+
+            card.innerHTML = `
+                <div class="card-meta-row">
+                    <div class="card-meta-left">
+                        <span class="segment-number">#${idx + 1}</span>
+                        <button type="button" class="btn-card-play" title="Play from here" data-action="play" data-idx="${idx}">
+                            <svg data-lucide="play" width="11" height="11"></svg>
+                        </button>
+                        <div class="timestamp-group">
+                            <div class="ts-input-wrap">
+                                <label>Start</label>
+                                <input type="text" class="ts-input start-ts" value="${formatTimestamp(cap.start)}" data-idx="${idx}">
+                            </div>
+                            <span class="ts-arrow">→</span>
+                            <div class="ts-input-wrap">
+                                <label>End</label>
+                                <input type="text" class="ts-input end-ts" value="${formatTimestamp(cap.end)}" data-idx="${idx}">
+                            </div>
+                        </div>
+                        <span class="card-duration-badge" id="cardDur_${idx}">${durationSec}s</span>
+                    </div>
+                    <div class="card-actions-right">
+                        <button type="button" class="btn-card-action split-seg-btn" title="Split into two lines" data-action="split" data-idx="${idx}">
+                            <svg data-lucide="scissors" width="12" height="12"></svg>
+                            <span>Split</span>
+                        </button>
+                        <button type="button" class="btn-card-action merge-seg-btn" title="Merge with next line" data-action="merge" data-idx="${idx}">
+                            <svg data-lucide="git-merge" width="12" height="12"></svg>
+                            <span>Merge</span>
+                        </button>
+                        <button type="button" class="btn-card-action delete-seg-btn" title="Delete segment" data-action="delete" data-idx="${idx}">
+                            <svg data-lucide="trash-2" width="12" height="12"></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-text-row">
+                    <textarea class="transcript-text-input" rows="1" data-idx="${idx}" placeholder="Caption line text...">${cap.text || ''}</textarea>
+                </div>
+            `;
+
+            // Wire Card Events
+            // 1. Play Button
+            const playBtn = card.querySelector('[data-action="play"]');
+            if (playBtn) {
+                playBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    seekAndPlayAt(cap.start);
+                });
+            }
+
+            // 2. Click on card row (outside textarea/input) seeks video
+            card.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA' && !e.target.closest('button')) {
+                    seekAndPlayAt(cap.start);
+                }
+            });
+
+            // 3. Start Timestamp Input
+            const startInput = card.querySelector('.start-ts');
+            if (startInput) {
+                startInput.addEventListener('change', function () {
+                    const parsed = parseTimestamp(this.value);
+                    if (parsed >= 0 && parsed < cap.end) {
+                        pushHistory();
+                        cap.start = Number(parsed.toFixed(2));
+                        this.value = formatTimestamp(cap.start);
+                        const durEl = document.getElementById(`cardDur_${idx}`);
+                        if (durEl) durEl.textContent = `${Math.max(0, cap.end - cap.start).toFixed(2)}s`;
+                        if (el.captionDragBox) el.captionDragBox.removeAttribute('data-current-text');
+                        updateLiveCaptionOverlay();
+                        debouncedSaveCaptionState(800);
+                    } else {
+                        showToast('Start time must be before end time', 'warning');
+                        this.value = formatTimestamp(cap.start);
+                    }
+                });
+            }
+
+            // 4. End Timestamp Input
+            const endInput = card.querySelector('.end-ts');
+            if (endInput) {
+                endInput.addEventListener('change', function () {
+                    const parsed = parseTimestamp(this.value);
+                    if (parsed > cap.start) {
+                        pushHistory();
+                        cap.end = Number(parsed.toFixed(2));
+                        this.value = formatTimestamp(cap.end);
+                        const durEl = document.getElementById(`cardDur_${idx}`);
+                        if (durEl) durEl.textContent = `${Math.max(0, cap.end - cap.start).toFixed(2)}s`;
+                        if (el.captionDragBox) el.captionDragBox.removeAttribute('data-current-text');
+                        updateLiveCaptionOverlay();
+                        debouncedSaveCaptionState(800);
+                    } else {
+                        showToast('End time must be after start time', 'warning');
+                        this.value = formatTimestamp(cap.end);
+                    }
+                });
+            }
+
+            // 5. Inline Textarea Real-time Editing
+            const textarea = card.querySelector('.transcript-text-input');
+            if (textarea) {
+                // Auto-expand height
+                textarea.addEventListener('input', function () {
+                    this.style.height = 'auto';
+                    this.style.height = `${this.scrollHeight}px`;
+                    handleCaptionTextEdit(idx, this.value);
+                });
+
+                // Auto-fit on render
+                setTimeout(() => {
+                    textarea.style.height = 'auto';
+                    textarea.style.height = `${textarea.scrollHeight}px`;
+                }, 0);
+            }
+
+            // 6. Split Button
+            const splitBtn = card.querySelector('[data-action="split"]');
+            if (splitBtn) {
+                splitBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const cursor = textarea ? textarea.selectionStart : undefined;
+                    splitCaptionSegment(idx, cursor);
+                });
+            }
+
+            // 7. Merge Button
+            const mergeBtn = card.querySelector('[data-action="merge"]');
+            if (mergeBtn) {
+                mergeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    mergeCaptionWithNext(idx);
+                });
+            }
+
+            // 8. Delete Button
+            const delBtn = card.querySelector('[data-action="delete"]');
+            if (delBtn) {
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteCaptionSegment(idx);
+                });
+            }
+
+            el.transcriptCardsContainer.appendChild(card);
+        });
+
+        if (window.lucide) window.lucide.createIcons();
+        if (state.videoElement) {
+            syncActiveTranscriptCard(state.videoElement.currentTime);
+        }
+    }
+
+    function seekAndPlayAt(sec) {
+        if (!state.videoElement) return;
+        state.videoElement.currentTime = sec;
+        state.videoElement.play().catch(() => {});
+        updateLiveCaptionOverlay();
+    }
+
+    function handleCaptionTextEdit(idx, newText) {
+        if (!state.captions[idx]) return;
+        state.captions[idx].text = newText;
+
+        // Distribute word timings proportionally across the new text
+        const words = newText.trim().split(/\s+/).filter(Boolean);
+        const segStart = state.captions[idx].start;
+        const segEnd = state.captions[idx].end;
+        const dur = Math.max(0.2, segEnd - segStart);
+        const step = dur / (words.length || 1);
+
+        state.captions[idx].words = words.map((w, wIdx) => ({
+            text: w,
+            start: Number((segStart + wIdx * step).toFixed(2)),
+            end: Number((segStart + (wIdx + 1) * step).toFixed(2))
+        }));
+
+        // Invalidate DOM cache so 9:16 mobile video preview immediately reflects typed text
+        if (el.captionDragBox) {
+            el.captionDragBox.removeAttribute('data-current-text');
+        }
+        updateLiveCaptionOverlay();
+
+        if (typeof debouncedSaveCaptionState === 'function') {
+            debouncedSaveCaptionState(800);
+        }
+    }
+
+    function syncActiveTranscriptCard(currentTime) {
+        if (!state.captions || state.captions.length === 0) return;
+        if (state.activeViewMode !== 'transcript_editor') return;
+
+        const activeIdx = state.captions.findIndex(c => currentTime >= c.start && currentTime <= c.end);
+        if (activeIdx === state.activeSegmentIdx) return;
+
+        if (state.activeSegmentIdx !== -1) {
+            const prevCard = document.getElementById(`transcriptCard_${state.activeSegmentIdx}`);
+            if (prevCard) prevCard.classList.remove('is-active-playback');
+        }
+
+        state.activeSegmentIdx = activeIdx;
+
+        if (activeIdx !== -1) {
+            const activeCard = document.getElementById(`transcriptCard_${activeIdx}`);
+            if (activeCard) {
+                activeCard.classList.add('is-active-playback');
+                // Auto-scroll into view smoothly if user is not actively typing
+                const activeElem = document.activeElement;
+                const isEditing = activeElem && (activeElem.tagName === 'INPUT' || activeElem.tagName === 'TEXTAREA') && activeCard.contains(activeElem);
+                if (!isEditing) {
+                    activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        }
+    }
+
+    function addNewTranscriptLine() {
+        pushHistory();
+        const curTime = state.videoElement ? Number(state.videoElement.currentTime.toFixed(2)) : 0;
+        const dur = 2.0;
+
+        const newLine = {
+            start: curTime,
+            end: Number((curTime + dur).toFixed(2)),
+            text: 'New caption line',
+            words: [
+                { text: 'New', start: curTime, end: Number((curTime + 0.6).toFixed(2)) },
+                { text: 'caption', start: Number((curTime + 0.6).toFixed(2)), end: Number((curTime + 1.3).toFixed(2)) },
+                { text: 'line', start: Number((curTime + 1.3).toFixed(2)), end: Number((curTime + 2.0).toFixed(2)) }
+            ]
+        };
+
+        state.captions.push(newLine);
+        state.captions.sort((a, b) => a.start - b.start);
+        const newIdx = state.captions.indexOf(newLine);
+
+        renderTranscriptCards();
+        if (state.videoElement) state.videoElement.currentTime = newLine.start;
+        if (el.captionDragBox) el.captionDragBox.removeAttribute('data-current-text');
+        updateLiveCaptionOverlay();
+
+        setTimeout(() => {
+            const card = document.getElementById(`transcriptCard_${newIdx}`);
+            if (card) {
+                const ta = card.querySelector('.transcript-text-input');
+                if (ta) {
+                    ta.focus();
+                    ta.select();
+                }
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }, 60);
+
+        debouncedSaveCaptionState(500);
+        showToast('+ Added new caption segment', 'success', 2000);
+    }
+
+    function splitCaptionSegment(idx, cursorPosition) {
+        const cap = state.captions[idx];
+        if (!cap) return;
+        pushHistory();
+
+        const fullText = cap.text || '';
+        let part1 = '', part2 = '';
+
+        if (cursorPosition !== undefined && cursorPosition > 0 && cursorPosition < fullText.length) {
+            part1 = fullText.slice(0, cursorPosition).trim();
+            part2 = fullText.slice(cursorPosition).trim();
+        } else {
+            const words = fullText.split(' ').filter(Boolean);
+            if (words.length <= 1) {
+                const midChar = Math.floor(fullText.length / 2);
+                part1 = fullText.slice(0, midChar).trim();
+                part2 = fullText.slice(midChar).trim();
+            } else {
+                const midWord = Math.ceil(words.length / 2);
+                part1 = words.slice(0, midWord).join(' ').trim();
+                part2 = words.slice(midWord).join(' ').trim();
+            }
+        }
+
+        if (!part1) part1 = 'Part 1';
+        if (!part2) part2 = 'Part 2';
+
+        const start = cap.start;
+        const end = cap.end;
+        const dur = end - start;
+        const ratio = Math.max(0.2, Math.min(0.8, part1.length / (part1.length + part2.length || 1)));
+        const midTime = Number((start + dur * ratio).toFixed(2));
+
+        const seg1 = {
+            start: start,
+            end: midTime,
+            text: part1,
+            words: []
+        };
+        const seg2 = {
+            start: midTime,
+            end: end,
+            text: part2,
+            words: []
+        };
+
+        state.captions.splice(idx, 1, seg1, seg2);
+        renderTranscriptCards();
+        if (el.captionDragBox) el.captionDragBox.removeAttribute('data-current-text');
+        updateLiveCaptionOverlay();
+        showToast(`Segment #${idx + 1} split into two lines`, 'success');
+        debouncedSaveCaptionState(500);
+    }
+
+    function mergeCaptionWithNext(idx) {
+        if (idx < 0 || idx >= state.captions.length - 1) {
+            showToast('No next segment to merge with', 'warning');
+            return;
+        }
+        pushHistory();
+        const cur = state.captions[idx];
+        const next = state.captions[idx + 1];
+
+        cur.text = `${cur.text.trim()} ${next.text.trim()}`;
+        cur.end = Math.max(cur.end, next.end);
+        cur.words = (cur.words || []).concat(next.words || []);
+
+        state.captions.splice(idx + 1, 1);
+        renderTranscriptCards();
+        if (el.captionDragBox) el.captionDragBox.removeAttribute('data-current-text');
+        updateLiveCaptionOverlay();
+        showToast(`Merged segment #${idx + 1} with next`, 'success');
+        debouncedSaveCaptionState(500);
+    }
+
+    function deleteCaptionSegment(idx) {
+        if (idx < 0 || idx >= state.captions.length) return;
+        pushHistory();
+        state.captions.splice(idx, 1);
+        renderTranscriptCards();
+        if (el.captionDragBox) el.captionDragBox.removeAttribute('data-current-text');
+        updateLiveCaptionOverlay();
+        showToast(`Deleted segment #${idx + 1}`, 'info', 2000);
+        debouncedSaveCaptionState(500);
+    }
+
+    function searchTranscriptText(query) {
+        query = (query || '').trim().toLowerCase();
+        if (!query) {
+            if (el.transcriptSearchCountPill) el.transcriptSearchCountPill.textContent = '0 matches';
+            document.querySelectorAll('.transcript-segment-card').forEach(c => {
+                c.style.opacity = '1';
+                c.style.borderColor = '#2A2D37';
+            });
+            return;
+        }
+
+        let matchCount = 0;
+        state.captions.forEach((cap, idx) => {
+            const card = document.getElementById(`transcriptCard_${idx}`);
+            const hasMatch = (cap.text || '').toLowerCase().includes(query);
+            if (hasMatch) {
+                matchCount++;
+                if (card) {
+                    card.style.opacity = '1';
+                    card.style.borderColor = '#10B981';
+                }
+            } else {
+                if (card) {
+                    card.style.opacity = '0.35';
+                    card.style.borderColor = '#2A2D37';
+                }
+            }
+        });
+
+        if (el.transcriptSearchCountPill) {
+            el.transcriptSearchCountPill.textContent = `${matchCount} ${matchCount === 1 ? 'match' : 'matches'}`;
+        }
+    }
+
+    function replaceNextTranscriptText(findStr, replaceStr) {
+        if (!findStr) {
+            showToast('Enter text to find', 'warning');
+            return;
+        }
+        pushHistory();
+        const regex = new RegExp(findStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        let replaced = false;
+
+        for (let i = 0; i < state.captions.length; i++) {
+            const cap = state.captions[i];
+            if (regex.test(cap.text || '')) {
+                cap.text = cap.text.replace(regex, replaceStr);
+                handleCaptionTextEdit(i, cap.text);
+                replaced = true;
+                showToast(`Replaced in segment #${i + 1}`, 'success');
+                break;
+            }
+        }
+
+        if (replaced) {
+            renderTranscriptCards();
+            searchTranscriptText(findStr);
+        } else {
+            showToast(`No more matches for "${findStr}"`, 'info');
+        }
+    }
+
+    function replaceAllTranscriptText(findStr, replaceStr) {
+        if (!findStr) {
+            showToast('Enter text to find', 'warning');
+            return;
+        }
+        pushHistory();
+        let total = 0;
+        const regex = new RegExp(findStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+
+        state.captions.forEach((cap, i) => {
+            const matches = (cap.text || '').match(regex);
+            if (matches) {
+                total += matches.length;
+                cap.text = cap.text.replace(regex, replaceStr);
+                handleCaptionTextEdit(i, cap.text);
+            }
+        });
+
+        if (total > 0) {
+            renderTranscriptCards();
+            showToast(`✓ Replaced ${total} occurrence(s)`, 'success');
+            searchTranscriptText(findStr);
+            debouncedSaveCaptionState(500);
+        } else {
+            showToast(`No matches found for "${findStr}"`, 'info');
+        }
+    }
+
+    function exportSrtToFile() {
+        if (!state.captions || state.captions.length === 0) {
+            showToast('No captions to export', 'warning');
+            return;
+        }
+        let srt = '';
+        state.captions.forEach((c, idx) => {
+            const sH = Math.floor(c.start / 3600);
+            const sM = Math.floor((c.start % 3600) / 60);
+            const sS = Math.floor(c.start % 60);
+            const sMs = Math.floor((c.start % 1) * 1000);
+
+            const eH = Math.floor(c.end / 3600);
+            const eM = Math.floor((c.end % 3600) / 60);
+            const eS = Math.floor(c.end % 60);
+            const eMs = Math.floor((c.end % 1) * 1000);
+
+            const pad = (n, len = 2) => String(n).padStart(len, '0');
+            const startStr = `${pad(sH)}:${pad(sM)}:${pad(sS)},${pad(sMs, 3)}`;
+            const endStr = `${pad(eH)}:${pad(eM)}:${pad(eS)},${pad(eMs, 3)}`;
+
+            srt += `${idx + 1}\n${startStr} --> ${endStr}\n${c.text}\n\n`;
+        });
+
+        const blob = new Blob([srt], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const stem = state.serverFilename ? state.serverFilename.replace(/\.[^/.]+$/, '') : 'captions';
+        a.download = `${stem}.srt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded captions.srt', 'success');
+    }
+
+    // =========================================================================
     // 13. EXPORT VIDEO MODAL & FFMPEG RENDER
     // =========================================================================
     function initExportModal() {
@@ -2919,7 +4145,7 @@
         }
     }
 
-    function triggerExportRender() {
+    async function triggerExportRender() {
         if (!state.serverFilename) {
             showToast('Video source is not ready for export.', 'warning');
             return;
@@ -2930,12 +4156,40 @@
 
         if (el.exportProgressPanel) el.exportProgressPanel.style.display = 'flex';
         if (el.exportProgressSpinner) el.exportProgressSpinner.style.display = 'block';
-        if (el.exportStatusText) el.exportStatusText.textContent = 'Rendering video with burned captions via FFmpeg...';
+        if (el.exportStatusText) el.exportStatusText.textContent = 'Preparing high-fidelity 1080x1920 canvas frames...';
+        if (el.exportProgressBar) el.exportProgressBar.style.width = '5%';
         if (el.exportStartRenderBtn) el.exportStartRenderBtn.disabled = true;
+
+        let exportFrames = [];
+        try {
+            if (window.CaptionCanvasRenderer && typeof window.CaptionCanvasRenderer.renderExportFrames === 'function') {
+                exportFrames = await window.CaptionCanvasRenderer.renderExportFrames(
+                    captionsToExport,
+                    activeStyle,
+                    state.customAssets,
+                    {},
+                    (progressPct) => {
+                        if (el.exportStatusText) {
+                            el.exportStatusText.textContent = `Rendering Canvas Frames... ${progressPct}%`;
+                        }
+                        if (el.exportProgressBar) {
+                            el.exportProgressBar.style.width = `${Math.min(75, Math.round(progressPct * 0.75))}%`;
+                        }
+                    }
+                );
+            }
+        } catch (frameErr) {
+            console.warn('Canvas frame generation fallback to server renderer:', frameErr);
+            exportFrames = [];
+        }
+
+        if (el.exportStatusText) el.exportStatusText.textContent = 'Compositing video with burned captions via FFmpeg...';
+        if (el.exportProgressBar) el.exportProgressBar.style.width = '80%';
 
         const payload = {
             videoFileName: state.serverFilename,
             captions: captionsToExport,
+            frames: exportFrames,
             style: {
                 ...activeStyle,
                 id: state.activePresetId || activeStyle.id || '',
@@ -2951,10 +4205,9 @@
             watermark: state.viralEnhancements.watermark.enabled ? state.viralEnhancements.watermark : null,
             outro_cta: state.viralEnhancements.outro_cta.enabled ? state.viralEnhancements.outro_cta : null,
             sfx: state.viralEnhancements.sfx.enabled ? state.viralEnhancements.sfx : null,
-            b_rolls: (state.viralEnhancements.b_rolls[0] && state.viralEnhancements.b_rolls[0].enabled) ? state.viralEnhancements.b_rolls : null,
         };
 
-        fetch('/api/caption-studio/export', {
+        fetch('/api/export-video', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -2962,15 +4215,25 @@
         .then(r => r.json())
         .then(res => {
             if (res.success && res.download_url) {
+                if (el.exportProgressBar) el.exportProgressBar.style.width = '100%';
                 if (el.exportProgressSpinner) el.exportProgressSpinner.style.display = 'none';
-                if (el.exportStatusText) el.exportStatusText.textContent = '✓ Render Complete! Click below to save your video.';
+                if (el.exportStatusText) el.exportStatusText.textContent = '✓ Render Complete! Downloading video...';
                 if (el.exportStartRenderBtn) el.exportStartRenderBtn.style.display = 'none';
                 if (el.exportDownloadLinkBtn) {
                     el.exportDownloadLinkBtn.href = res.download_url;
                     el.exportDownloadLinkBtn.download = res.filename || 'captioned_video.mp4';
                     el.exportDownloadLinkBtn.style.display = 'inline-flex';
                 }
-                showToast('Render Complete! Click Download to save.', 'success', 4000);
+
+                // Automatic direct download trigger
+                const autoLink = document.createElement('a');
+                autoLink.href = res.download_url;
+                autoLink.download = res.filename || 'captioned_video.mp4';
+                document.body.appendChild(autoLink);
+                autoLink.click();
+                autoLink.remove();
+
+                showToast('Render Complete! Video downloaded.', 'success', 4000);
             } else {
                 if (el.exportProgressPanel) el.exportProgressPanel.style.display = 'none';
                 if (el.exportStartRenderBtn) el.exportStartRenderBtn.disabled = false;
@@ -3032,9 +4295,27 @@
     }
 
     // =========================================================================
-    // 14. LIVE CAPTION OVERLAY RENDERING & KARAOKE SYNC
+    // 14. LIVE CAPTION OVERLAY RENDERING & KARAOKE SYNC (100% WYSIWYG CANVAS)
     // =========================================================================
+    function renderCurrentCaptionToCanvas(currentTime) {
+        const canvas = el.captionRenderCanvas;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        if (window.CaptionCanvasRenderer && typeof window.CaptionCanvasRenderer.drawCaptionFrame === 'function') {
+            const curT = (typeof currentTime === 'number') ? currentTime : (el.captionVideo ? el.captionVideo.currentTime : 1.2);
+            window.CaptionCanvasRenderer.drawCaptionFrame(ctx, curT, state.captions, activeStyle, state.customAssets);
+        }
+    }
+
     function syncCaptionsToTime(currentTime) {
+        // Sync active transcript card in Transcript Editor
+        syncActiveTranscriptCard(currentTime);
+
+        // Render synchronous 1080x1920 canvas frame
+        renderCurrentCaptionToCanvas(currentTime);
+
         if (!state.captions || state.captions.length === 0) {
             // Keep default preview tokens visible so user can adjust styles
             return;
@@ -3118,6 +4399,7 @@
         });
 
         applyActiveStyleToDOM();
+        renderCurrentCaptionToCanvas(el.captionVideo ? el.captionVideo.currentTime : 1.2);
     }
 
     function updateLiveCaptionOverlay() {
@@ -3125,70 +4407,73 @@
         const box = el.captionDragBox;
         if (!overlay || !box) return;
 
-        // Position
+        // Position Y & Scale & Rotation
         overlay.style.top = `${activeStyle.posYPercent}%`;
         const scaleVal = (activeStyle.scale || 100) / 100;
+        const tiltDeg = activeStyle.tiltRotation || 0;
+        box.style.transform = `scale(${scaleVal}) rotate(${tiltDeg}deg)`;
 
-        // Box & Alignment
-        const rotateStr = activeStyle.isTilted ? ` rotate(${activeStyle.tiltAngle || -1.5}deg)` : '';
-        box.style.transform = `scale(${scaleVal})${rotateStr}`;
+        // Horizontal Alignment
         const alignVal = activeStyle.textAlign === 'left' ? 'flex-start' :
                          activeStyle.textAlign === 'right' ? 'flex-end' : 'center';
         box.style.justifyContent = alignVal;
         overlay.style.justifyContent = alignVal;
         box.style.textAlign = activeStyle.textAlign || 'center';
 
-        // If no captions loaded yet, render demo preview words with full hierarchy support
+        // Max Lines Wrapping
+        if (activeStyle.maxLines === '1') {
+            box.style.maxWidth = '92%';
+            box.style.whiteSpace = 'nowrap';
+            box.style.flexWrap = 'nowrap';
+        } else if (activeStyle.maxLines === '2') {
+            box.style.maxWidth = '84%';
+            box.style.whiteSpace = 'normal';
+            box.style.flexWrap = 'wrap';
+        } else if (activeStyle.maxLines === '3') {
+            box.style.maxWidth = '78%';
+            box.style.whiteSpace = 'normal';
+            box.style.flexWrap = 'wrap';
+        } else {
+            box.style.maxWidth = '88%';
+            box.style.whiteSpace = 'normal';
+            box.style.flexWrap = 'wrap';
+        }
+
+        // Demo fallback if no captions loaded
         if (!state.captions || state.captions.length === 0) {
             renderCaptionWords({
-                text: 'morning matcha routine.',
+                text: 'CREATING HIGH RETENTION VIRAL REELS',
                 start: 0,
                 end: 3,
                 words: [
-                    { text: 'morning', start: 0, end: 1 },
-                    { text: 'matcha', start: 1, end: 2 },
-                    { text: 'routine.', start: 2, end: 3 }
+                    { text: 'CREATING', start: 0, end: 0.6 },
+                    { text: 'HIGH', start: 0.6, end: 1.2 },
+                    { text: 'RETENTION', start: 1.2, end: 1.8 },
+                    { text: 'VIRAL', start: 1.8, end: 2.4 },
+                    { text: 'REELS', start: 2.4, end: 3.0 }
                 ]
             }, 1.5);
         }
 
-        // Background
+        // Full-Line Background Box
         if (activeStyle.bgMode === 'semi') {
             box.style.background = `rgba(15, 23, 42, ${(activeStyle.bgOpacity || 65) / 100})`;
             box.style.borderRadius = `${activeStyle.bgRadius || 8}px`;
             box.style.padding = `${activeStyle.bgPadding || 8}px 14px`;
-        } else if (activeStyle.bgMode === 'glass') {
-            box.style.background = 'rgba(255, 255, 255, 0.18)';
-            box.style.backdropFilter = 'blur(10px)';
-            box.style.borderRadius = '24px';
-            box.style.padding = '8px 18px';
-            box.style.border = '1px solid rgba(255, 255, 255, 0.25)';
-            box.style.boxShadow = '0 8px 32px rgba(0, 0, 0, 0.37)';
+            box.style.border = 'none';
         } else if (activeStyle.bgMode === 'solid') {
-            const hex = activeStyle.bgColor || '#000000';
-            box.style.background = hex;
+            box.style.background = activeStyle.bgColor || '#000000';
             box.style.borderRadius = `${activeStyle.bgRadius || 6}px`;
             box.style.padding = `${activeStyle.bgPadding || 6}px 12px`;
-            if (activeStyle.id === 'comic') {
-                box.style.border = '2.5px solid #000000';
-                box.style.boxShadow = '4px 4px 0px #000000';
-            } else {
-                box.style.border = 'none';
-                box.style.boxShadow = 'none';
-            }
-        } else if (activeStyle.bgMode === 'highlight') {
-            box.style.background = 'transparent';
-            box.style.padding = '4px';
             box.style.border = 'none';
-            box.style.boxShadow = 'none';
         } else {
             box.style.background = 'transparent';
             box.style.padding = '0';
             box.style.border = 'none';
-            box.style.boxShadow = 'none';
         }
 
         applyActiveStyleToDOM();
+        renderCurrentCaptionToCanvas(el.captionVideo ? el.captionVideo.currentTime : 1.2);
     }
 
     function applyActiveStyleToDOM() {
@@ -3196,227 +4481,111 @@
         if (!box) return;
 
         // Text Stroke
-        const textStroke = (activeStyle.strokeEnabled && activeStyle.strokeWidth > 0) ?
-                           `${activeStyle.strokeWidth}px ${activeStyle.strokeColor || '#000000'}` : 'none';
+        const hasStroke = activeStyle.strokeEnabled && (activeStyle.strokeWidth > 0);
+        const strokeStr = hasStroke ? `${activeStyle.strokeWidth || 3}px ${activeStyle.strokeColor || '#000000'}` : 'none';
 
-        // Text Shadow / Glow / 3D Shadow
+        // Text Shadow / Neon Glow / 3D Extrusion Shadow
         let textShadow = 'none';
-        if (activeStyle.threeDShadow) {
-            textShadow = '2px 2px 0px #000000, 4px 4px 0px #000000';
+        if (activeStyle.threeDShadowEnabled) {
+            const depth = Math.max(1, activeStyle.threeDDepth || 4);
+            const col = activeStyle.threeDColor || '#000000';
+            const steps = [];
+            for (let s = 1; s <= depth; s++) {
+                steps.push(`${s}px ${s}px 0px ${col}`);
+            }
+            textShadow = steps.join(', ');
         } else if (activeStyle.glowEnabled) {
-            textShadow = `0 0 ${activeStyle.glowIntensity || 14}px ${activeStyle.glowColor || '#10B981'}`;
+            const radius = activeStyle.glowBlur || 14;
+            const spread = activeStyle.glowSpread || 4;
+            const col = activeStyle.glowColor || '#10B981';
+            textShadow = `0 0 ${radius}px ${col}, 0 0 ${radius + spread}px ${col}`;
         } else if (activeStyle.shadowEnabled) {
-            textShadow = `0 ${activeStyle.shadowY || 2}px ${activeStyle.shadowBlur || 6}px ${activeStyle.shadowColor || '#000000'}`;
+            textShadow = `${activeStyle.shadowX || 0}px ${activeStyle.shadowY || 3}px ${activeStyle.shadowBlur || 8}px ${activeStyle.shadowColor || '#000000'}`;
         }
 
-        // Casing
+        // Casing & Opacity
         const textTransform = activeStyle.textCase === 'uppercase' ? 'uppercase' :
                               activeStyle.textCase === 'capitalize' ? 'capitalize' : 'none';
+        const baseAlpha = (activeStyle.textOpacity !== undefined ? activeStyle.textOpacity : 100) / 100;
+        const inactiveAlpha = ((activeStyle.inactiveWordOpacity !== undefined ? activeStyle.inactiveWordOpacity : 100) / 100) * baseAlpha;
 
-        // Opacity
-        const alpha = (activeStyle.textOpacity !== undefined ? activeStyle.textOpacity : 100) / 100;
-
-        // Animation name normalization
-        const anim = (activeStyle.animation || 'color_karaoke').toLowerCase().replace('-', '_');
+        // Animation classes & variables
+        box.style.setProperty('--anim-duration', `${activeStyle.animDuration || 0.35}s`);
+        box.style.setProperty('--anim-glow-color', activeStyle.glowColor || '#10B981');
+        const animCls = `anim-${activeStyle.animation || 'popInSpring'}`;
 
         const words = box.querySelectorAll('.caption-word-token');
         const numWords = words.length;
-        const presetId = (activeStyle.preset_id || activeStyle.id || '').toLowerCase();
-        const twoLine = Boolean(activeStyle.twoLineHierarchy || activeStyle.two_line_hierarchy);
-        const kwScale = parseFloat(activeStyle.keywordScale || activeStyle.keyword_scale || 1.0);
-        const baseFontSize = activeStyle.fontSize || 38;
-        const suppFontSize = Math.max(16, Math.round(baseFontSize * 0.85));
-        const kwFontSize = Math.max(20, Math.round(baseFontSize * Math.max(1.0, kwScale)));
+        const baseFontSize = activeStyle.fontSize || 42;
+        const is2Line = Boolean(activeStyle.visualHierarchy || activeStyle.twoLineHierarchy);
 
-        // Typography styling for all word tokens with word-level hierarchy
         words.forEach((w, idx) => {
+            const isKaraokeActive = w.classList.contains('active-karaoke-word');
             let wordFontSize = baseFontSize;
-            let isKeywordRole = false;
-            let defaultWordColor = activeStyle.textColor || '#FFFFFF';
-            w.style.fontStyle = 'normal';
+            w.style.fontFamily = `"${activeStyle.fontFamily || 'Montserrat'}", sans-serif`;
+            w.style.fontWeight = activeStyle.fontWeight || '800';
+            w.style.fontStyle = activeStyle.isItalic ? 'italic' : 'normal';
+            w.style.letterSpacing = `${activeStyle.letterSpacing || 0}px`;
+            w.style.lineHeight = `${activeStyle.lineHeight || 1.2}`;
+            w.style.textTransform = textTransform;
+            w.style.webkitTextStroke = strokeStr;
+            w.style.textShadow = textShadow;
 
-            if (presetId === 'cinematic_creator' && numWords >= 2) {
-                const splitIdx = Math.max(1, Math.floor(numWords / 2));
-                if (idx < splitIdx) {
-                    wordFontSize = suppFontSize;
-                    defaultWordColor = '#FFFFFF';
+            // 2-Line Visual Hierarchy
+            if (is2Line && numWords >= 2) {
+                const split = Math.max(1, Math.floor(numWords / 2));
+                if (idx < split) {
+                    wordFontSize = Math.round(baseFontSize * 0.75);
+                    w.style.opacity = `${inactiveAlpha * 0.9}`;
                 } else {
-                    wordFontSize = kwFontSize;
-                    defaultWordColor = activeStyle.emphasisColor || '#FFD880';
-                    isKeywordRole = true;
-                }
-            } else if (presetId === 'bold_keyword_yellow' && numWords >= 2) {
-                if (idx === 0) {
-                    wordFontSize = kwFontSize;
-                    defaultWordColor = activeStyle.emphasisColor || '#00EAFF';
-                    isKeywordRole = true;
-                } else {
-                    wordFontSize = suppFontSize;
-                    defaultWordColor = '#FFFFFF';
-                }
-            } else if (presetId === 'modern_kinetic_cyan' && numWords >= 2) {
-                if (numWords >= 3) {
-                    if (idx === 1) {
-                        wordFontSize = kwFontSize;
-                        defaultWordColor = activeStyle.emphasisColor || '#FFFF00';
-                        isKeywordRole = true;
-                    } else {
-                        wordFontSize = suppFontSize;
-                        defaultWordColor = '#FFFFFF';
+                    wordFontSize = Math.round(baseFontSize * 1.05);
+                    w.style.fontWeight = '900';
+                    if (activeStyle.accentFontFamily && activeStyle.accentFontFamily !== activeStyle.fontFamily) {
+                        w.style.fontFamily = `"${activeStyle.accentFontFamily}", sans-serif`;
                     }
-                } else {
-                    if (idx === 1) {
-                        wordFontSize = kwFontSize;
-                        defaultWordColor = activeStyle.emphasisColor || '#FFFF00';
-                        isKeywordRole = true;
-                    } else {
-                        wordFontSize = suppFontSize;
-                        defaultWordColor = '#FFFFFF';
-                    }
-                }
-            } else if (presetId === 'editorial_layered' && numWords >= 2) {
-                if (idx === 0) {
-                    wordFontSize = kwFontSize;
-                    defaultWordColor = '#E9F6FD';
-                    isKeywordRole = true;
-                } else {
-                    wordFontSize = suppFontSize;
-                    defaultWordColor = '#E9F6FD';
-                    w.style.fontStyle = 'italic';
-                }
-            } else if ((twoLine || kwScale > 1.15) && numWords >= 2) {
-                const splitIdx = numWords <= 3 ? 1 : Math.max(1, Math.floor(numWords / 2));
-                if (idx < splitIdx) {
-                    wordFontSize = suppFontSize;
-                    defaultWordColor = activeStyle.textColor || '#FFFFFF';
-                } else {
-                    wordFontSize = kwFontSize;
-                    defaultWordColor = activeStyle.emphasisColor || activeStyle.activeWordColor || '#00F0FF';
-                    isKeywordRole = true;
-                }
-            } else if (numWords === 3 && kwScale > 1.05) {
-                if (idx < 2) {
-                    wordFontSize = suppFontSize;
-                    defaultWordColor = activeStyle.textColor || '#FFFFFF';
-                } else {
-                    wordFontSize = kwFontSize;
-                    defaultWordColor = activeStyle.emphasisColor || activeStyle.activeWordColor || '#FFE600';
-                    isKeywordRole = true;
                 }
             }
-
-            w.style.fontFamily = (isKeywordRole && activeStyle.secondaryFontFamily) ?
-                                 `'${activeStyle.secondaryFontFamily}', sans-serif` :
-                                 `'${activeStyle.fontFamily}', sans-serif`;
-            w.style.fontWeight = isKeywordRole ? '800' : activeStyle.fontWeight;
             w.style.fontSize = `${wordFontSize}px`;
-            w.style.letterSpacing = `${activeStyle.letterSpacing || 0}px`;
-            w.style.lineHeight = activeStyle.lineHeight || 1.2;
-            w.style.textTransform = textTransform;
-            w.style.webkitTextStroke = textStroke;
-            w.style.textShadow = textShadow;
-            w.style.display = 'inline-block';
-            w.style.margin = '0 3px';
-            w.style.transition = 'all 0.16s cubic-bezier(0.16, 1, 0.3, 1)';
 
-            const isActive = w.classList.contains('active-karaoke-word');
-            if (isActive) {
-                if (anim === 'active_word_pill' || activeStyle.wordBox) {
-                    const pillBg = activeStyle.wordBoxColor || activeStyle.activeWordColor || '#10B981';
-                    w.style.color = '#FFFFFF';
-                    w.style.background = pillBg;
-                    w.style.padding = '3px 12px';
-                    w.style.borderRadius = `${activeStyle.wordBoxRadius || 8}px`;
-                    w.style.boxShadow = '0 4px 14px rgba(0,0,0,0.38)';
-                    w.style.transform = 'scale(1.04)';
-                    w.style.opacity = '1';
-                } else if (anim === 'soft_pop' || anim === 'pop') {
-                    w.style.color = activeStyle.activeWordColor || '#22C55E';
-                    w.style.background = 'transparent';
-                    w.style.padding = '0';
-                    w.style.borderRadius = '0';
-                    w.style.boxShadow = 'none';
-                    w.style.transform = 'scale(1.10)';
-                    w.style.opacity = '1';
-                } else if (anim === 'emphasis_scale') {
-                    w.style.color = activeStyle.activeWordColor || '#22C55E';
-                    w.style.background = 'transparent';
-                    w.style.padding = '0';
-                    w.style.borderRadius = '0';
-                    w.style.boxShadow = 'none';
-                    w.style.transform = 'scale(1.18)';
-                    w.style.fontWeight = '800';
-                    w.style.opacity = '1';
-                } else if (anim === 'slide_up') {
-                    w.style.color = activeStyle.activeWordColor || '#22C55E';
-                    w.style.background = 'transparent';
-                    w.style.padding = '0';
-                    w.style.borderRadius = '0';
-                    w.style.boxShadow = 'none';
-                    w.style.transform = 'translateY(-5px)';
-                    w.style.opacity = '1';
-                } else if (anim === 'slide_down') {
-                    w.style.color = activeStyle.activeWordColor || '#22C55E';
-                    w.style.background = 'transparent';
-                    w.style.padding = '0';
-                    w.style.borderRadius = '0';
-                    w.style.boxShadow = 'none';
-                    w.style.transform = 'translateY(5px)';
-                    w.style.opacity = '1';
-                } else if (anim === 'word_highlight') {
-                    w.style.color = activeStyle.activeWordColor || '#22C55E';
-                    w.style.background = 'rgba(255, 230, 0, 0.28)';
-                    w.style.padding = '2px 8px';
-                    w.style.borderRadius = '4px';
-                    w.style.boxShadow = 'none';
-                    w.style.transform = 'none';
-                    w.style.opacity = '1';
-                } else if (anim === 'smooth_fade') {
-                    w.style.color = activeStyle.activeWordColor || '#22C55E';
-                    w.style.background = 'transparent';
-                    w.style.padding = '0';
-                    w.style.borderRadius = '0';
-                    w.style.boxShadow = 'none';
-                    w.style.transform = 'none';
-                    w.style.opacity = '1';
+            // Active vs Inactive Colors
+            if (isKaraokeActive) {
+                w.style.color = activeStyle.activeWordColor || '#10B981';
+                w.style.opacity = `${baseAlpha}`;
+
+                // Word Pill Background Accent
+                if (activeStyle.wordPillEnabled) {
+                    w.style.background = activeStyle.wordPillColor || activeStyle.wordBoxColor || '#10B981';
+                    w.style.borderRadius = `${activeStyle.wordPillRadius !== undefined ? activeStyle.wordPillRadius : 8}px`;
+                    w.style.padding = `${activeStyle.wordPillPaddingY || 4}px ${activeStyle.wordPillPaddingX || 12}px`;
+                    w.style.display = 'inline-block';
+                    w.style.boxDecorationBreak = 'clone';
+                    w.style.webkitBoxDecorationBreak = 'clone';
                 } else {
-                    // Default color_karaoke / typewriter / sentence_fade / none
-                    w.style.color = activeStyle.activeWordColor || '#22C55E';
-                    w.style.borderRadius = '0';
-                    w.style.boxShadow = 'none';
-                    if (activeStyle.bgMode === 'highlight') {
-                        w.style.background = 'rgba(0,0,0,0.85)';
-                        w.style.padding = '2px 8px';
-                        w.style.borderRadius = '6px';
-                    } else {
-                        w.style.background = 'transparent';
-                        w.style.padding = '0';
-                    }
-                    w.style.transform = 'none';
-                    w.style.opacity = '1';
+                    w.style.background = 'transparent';
+                    w.style.padding = '0 2px';
                 }
+
+                // Animation Class on Active Word
+                w.className = `caption-word-token active-karaoke-word ${animCls}`;
             } else {
-                w.style.color = defaultWordColor;
+                w.style.color = activeStyle.inactiveWordColor || activeStyle.textColor || '#9CA3AF';
+                w.style.opacity = `${inactiveAlpha}`;
                 w.style.background = 'transparent';
-                w.style.padding = '0';
-                w.style.borderRadius = '0';
-                w.style.transform = 'none';
-                w.style.boxShadow = 'none';
-                if (anim === 'smooth_fade') {
-                    w.style.opacity = Math.max(0.40, alpha * 0.65);
-                } else {
-                    w.style.opacity = alpha;
-                }
-                if (anim === 'smooth_fade') {
-                    w.style.opacity = Math.max(0.40, alpha * 0.65);
-                } else {
-                    w.style.opacity = alpha;
-                }
+                w.style.padding = '0 2px';
+                w.className = 'caption-word-token';
+            }
+
+            // Multi-Color Gradient Fill (applies to base text or inactive words)
+            if (activeStyle.gradientEnabled) {
+                w.classList.add('caption-gradient-text');
+                w.style.backgroundImage = `linear-gradient(${activeStyle.gradAngle || 90}deg, ${activeStyle.gradStartColor || '#F59E0B'}, ${activeStyle.gradEndColor || '#EF4444'})`;
+            } else {
+                w.classList.remove('caption-gradient-text');
+                w.style.backgroundImage = 'none';
             }
         });
     }
 
-    // =========================================================================
     // =========================================================================
     // 15. PRELOAD BACKEND DATA & AUTO-SAVE ENGINE
     // =========================================================================
@@ -3512,6 +4681,8 @@
                         state.captions = savedCaps;
                         if (el.captionOverlayContainer) el.captionOverlayContainer.style.display = 'flex';
                         if (el.videoBottomTransport) el.videoBottomTransport.style.display = 'flex';
+                        renderTranscriptCards();
+                        updateTopGenerateButtonState();
                         updateLiveCaptionOverlay();
                     }
                 } catch (e) {
@@ -3544,6 +4715,8 @@
                             state.captions = res.state.captions;
                             if (el.captionOverlayContainer) el.captionOverlayContainer.style.display = 'flex';
                             if (el.videoBottomTransport) el.videoBottomTransport.style.display = 'flex';
+                            renderTranscriptCards();
+                            updateTopGenerateButtonState();
                             updateLiveCaptionOverlay();
                         }
                         if (res.state.caption_style) {
@@ -3622,13 +4795,13 @@
     }
 
     // =========================================================================
-    // 17. VIRAL ENHANCEMENTS ENGINE (WATERMARK, OUTRO CTA, SFX, B-ROLL)
+    // 17. VIRAL ENHANCEMENTS ENGINE (WATERMARK, OUTRO CTA, SFX)
     // =========================================================================
     function initViralEnhancements() {
         initWatermarkControls();
         initOutroCtaControls();
         initSfxControls();
-        initBRollControls();
+        initFontManagerSystem();
     }
 
     function initWatermarkControls() {
@@ -3902,78 +5075,449 @@
         }
     }
 
-    function initBRollControls() {
-        const brolls = state.viralEnhancements.b_rolls;
-        const broll = brolls[0];
+    // =========================================================================
+    // 18. CREATOR FONT MANAGER & TYPOGRAPHY AVAILABILITY SYSTEM
+    // =========================================================================
+    function initFontManagerSystem() {
+        const tabTrending = el.tabTrendingPresetsBtn;
+        const tabFont = el.tabFontManagerBtn;
+        const viewTrending = el.viewTrendingPresets;
+        const viewFont = el.viewFontManager;
 
-        if (el.brollToggle) {
-            el.brollToggle.addEventListener('change', (e) => {
-                broll.enabled = e.target.checked;
+        if (tabTrending && tabFont) {
+            tabTrending.addEventListener('click', () => {
+                tabTrending.classList.add('active');
+                tabTrending.style.background = 'var(--surface-3, #222634)';
+                tabTrending.style.color = '#FFFFFF';
+                tabFont.classList.remove('active');
+                tabFont.style.background = 'transparent';
+                tabFont.style.color = 'var(--text-muted)';
+
+                if (viewTrending) viewTrending.style.display = 'flex';
+                if (viewFont) viewFont.style.display = 'none';
+            });
+
+            tabFont.addEventListener('click', () => {
+                tabFont.classList.add('active');
+                tabFont.style.background = 'var(--surface-3, #222634)';
+                tabFont.style.color = '#FFFFFF';
+                tabTrending.classList.remove('active');
+                tabTrending.style.background = 'transparent';
+                tabTrending.style.color = 'var(--text-muted)';
+
+                if (viewTrending) viewTrending.style.display = 'none';
+                if (viewFont) viewFont.style.display = 'flex';
+
+                loadFontManagerCatalog();
             });
         }
 
-        if (el.brollUploadBtn && el.brollFileInput) {
-            el.brollUploadBtn.addEventListener('click', () => el.brollFileInput.click());
-            el.brollFileInput.addEventListener('change', () => {
-                const file = el.brollFileInput.files[0];
-                if (!file) return;
+        // Quick open Font Manager from styling inspector
+        if (el.openFontManagerFromStyleBtn) {
+            el.openFontManagerFromStyleBtn.addEventListener('click', () => {
+                if (tabFont) tabFont.click();
+            });
+        }
 
-                const formData = new FormData();
-                formData.append('broll', file);
+        // Refresh / Check All Availability
+        if (el.refreshFontsStatusBtn) {
+            el.refreshFontsStatusBtn.addEventListener('click', () => {
+                loadFontManagerCatalog(true);
+            });
+        }
 
-                showToast('Uploading B-roll clip...', 'info', 2000);
-                fetch('/api/caption-studio/upload-broll', {
-                    method: 'POST',
-                    body: formData
-                })
-                .then(r => r.json())
-                .then(res => {
-                    if (res.success) {
-                        broll.file_path = res.file_path;
-                        broll.file_url = res.url;
-                        broll.file_name = file.name;
-                        if (el.brollNameBadge) el.brollNameBadge.textContent = file.name;
-                        if (el.brollPreviewRow) el.brollPreviewRow.style.display = 'flex';
-                        if (el.brollToggle && !el.brollToggle.checked) {
-                            el.brollToggle.checked = true;
-                            broll.enabled = true;
+        // Download All Missing Fonts
+        if (el.downloadAllFontsBtn) {
+            el.downloadAllFontsBtn.addEventListener('click', downloadAllMissingFonts);
+        }
+        if (el.bannerDownloadAllBtn) {
+            el.bannerDownloadAllBtn.addEventListener('click', downloadAllMissingFonts);
+        }
+
+        // Upload Custom Font (.ttf / .otf)
+        if (el.uploadFontBtn && el.fontUploadInput) {
+            el.uploadFontBtn.addEventListener('click', () => el.fontUploadInput.click());
+            el.fontUploadInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (file) uploadFontFile(file);
+                el.fontUploadInput.value = '';
+            });
+        }
+
+        // Category Filter Pills (All, Installed, Missing, Hindi)
+        if (el.fontCategoryPills) {
+            el.fontCategoryPills.addEventListener('click', (e) => {
+                const btn = e.target.closest('.filter-pill');
+                if (!btn) return;
+                el.fontCategoryPills.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+                btn.classList.add('active');
+                state.activeFontFilter = btn.getAttribute('data-font-filter') || 'all';
+                renderFontCards();
+            });
+        }
+
+        // Quick Search Input
+        if (el.fontSearchInput) {
+            el.fontSearchInput.addEventListener('input', (e) => {
+                state.fontSearchQuery = (e.target.value || '').trim().toLowerCase();
+                renderFontCards();
+            });
+        }
+
+        // Inspector Font Dropdown Listener
+        if (el.fontFamilySelect) {
+            el.fontFamilySelect.addEventListener('change', () => {
+                syncFontAvailabilityIndicator(el.fontFamilySelect.value);
+            });
+        }
+
+        // 1-Click Download for Selected Missing Font
+        if (el.fontMissingDownloadBtn) {
+            el.fontMissingDownloadBtn.addEventListener('click', () => {
+                const selectedFont = el.fontFamilySelect ? el.fontFamilySelect.value : '';
+                const matched = state.fontsCatalog.find(f =>
+                    f.family.toLowerCase() === selectedFont.toLowerCase() ||
+                    f.name.toLowerCase() === selectedFont.toLowerCase()
+                );
+                if (matched) {
+                    downloadSingleFont(matched.id, el.fontMissingDownloadBtn);
+                }
+            });
+        }
+
+        // Initial background fetch of font catalog
+        loadFontManagerCatalog();
+    }
+
+    function loadFontManagerCatalog(forceToast = false) {
+        fetch('/api/caption-studio/fonts')
+            .then(r => r.json())
+            .then(data => {
+                if (data.success && Array.isArray(data.fonts)) {
+                    state.fontsCatalog = data.fonts;
+
+                    // Verify frontend browser FontFace readiness
+                    state.fontsCatalog.forEach(font => {
+                        if (font.is_installed && font.static_url) {
+                            registerDynamicFontFace(font.family, font.static_url);
                         }
-                        showToast('B-Roll clip attached successfully!', 'success');
-                    } else {
-                        showToast(res.error || 'Failed to upload B-roll', 'error');
+                    });
+
+                    const totalCount = state.fontsCatalog.length;
+                    const installedCount = state.fontsCatalog.filter(f => f.is_installed).length;
+                    const missingCount = totalCount - installedCount;
+
+                    // Update summary badge
+                    if (el.fontsSummaryBadge) {
+                        el.fontsSummaryBadge.textContent = `${installedCount}/${totalCount} Installed`;
+                        el.fontsSummaryBadge.style.color = missingCount === 0 ? '#10B981' : '#F59E0B';
+                        el.fontsSummaryBadge.style.borderColor = missingCount === 0 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)';
+                        el.fontsSummaryBadge.style.background = missingCount === 0 ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)';
                     }
-                })
-                .catch(err => showToast(`Upload error: ${err.message}`, 'error'));
+
+                    // Update missing banner
+                    if (el.missingFontsBanner) {
+                        if (missingCount > 0) {
+                            el.missingFontsBanner.style.display = 'flex';
+                            if (el.missingFontsBannerText) {
+                                el.missingFontsBannerText.textContent = `${missingCount} core preset font${missingCount === 1 ? '' : 's'} not installed locally.`;
+                            }
+                        } else {
+                            el.missingFontsBanner.style.display = 'none';
+                        }
+                    }
+
+                    renderFontCards();
+
+                    // Sync right panel indicator for active font
+                    const activeFont = activeStyle.fontFamily || (el.fontFamilySelect ? el.fontFamilySelect.value : 'Montserrat');
+                    syncFontAvailabilityIndicator(activeFont);
+
+                    if (forceToast) {
+                        showToast(`✓ Fonts checked: ${installedCount} installed, ${missingCount} available for download`, 'info', 2500);
+                    }
+                }
+            })
+            .catch(err => {
+                console.warn('Caption Studio: font catalog load error', err);
+            });
+    }
+
+    function renderFontCards() {
+        if (!el.fontsStatusList) return;
+        el.fontsStatusList.innerHTML = '';
+
+        let list = state.fontsCatalog || [];
+
+        // Apply category filter
+        const filter = state.activeFontFilter || 'all';
+        if (filter === 'installed') {
+            list = list.filter(f => f.is_installed);
+        } else if (filter === 'missing') {
+            list = list.filter(f => !f.is_installed);
+        } else if (filter === 'hindi') {
+            list = list.filter(f => {
+                const cat = (f.category || '').toLowerCase();
+                const nm = (f.name || '').toLowerCase();
+                return cat.includes('hindi') || cat.includes('devanagari') || nm.includes('devanagari') || nm.includes('hind') || nm.includes('khand') || nm.includes('rozha') || nm.includes('yatra');
             });
         }
 
-        if (el.brollRemoveBtn) {
-            el.brollRemoveBtn.addEventListener('click', () => {
-                broll.file_path = '';
-                broll.file_url = '';
-                broll.file_name = '';
-                if (el.brollFileInput) el.brollFileInput.value = '';
-                if (el.brollPreviewRow) el.brollPreviewRow.style.display = 'none';
-                showToast('B-Roll clip removed', 'info');
-            });
+        // Apply search query
+        const q = state.fontSearchQuery || '';
+        if (q) {
+            list = list.filter(f =>
+                (f.name || '').toLowerCase().includes(q) ||
+                (f.family || '').toLowerCase().includes(q) ||
+                (f.category || '').toLowerCase().includes(q)
+            );
         }
 
-        if (el.brollModeSelect) {
-            el.brollModeSelect.addEventListener('change', (e) => {
-                broll.mode = e.target.value;
-            });
+        if (list.length === 0) {
+            el.fontsStatusList.innerHTML = `
+                <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 12px;">
+                    No fonts match the selected filter.
+                </div>
+            `;
+            return;
         }
 
-        if (el.brollStartInput) {
-            el.brollStartInput.addEventListener('change', (e) => {
-                broll.start_time = parseFloat(e.target.value) || 0.0;
-            });
+        list.forEach(font => {
+            const card = document.createElement('div');
+            card.className = `font-card ${font.is_installed ? 'is-installed' : 'is-missing'}`;
+            card.id = `fontCard_${font.id}`;
+
+            const isHindi = (font.category || '').toLowerCase().includes('hindi') || (font.category || '').toLowerCase().includes('devanagari');
+            const previewText = isHindi ? (font.sample_text_hi || 'नमस्ते भारत 123') : (font.sample_text || 'THE QUICK BROWN FOX 123');
+
+            card.innerHTML = `
+                <div class="font-card-header">
+                    <div class="font-card-title-group">
+                        <span class="font-card-name">${font.name}</span>
+                        <span class="font-card-cat-badge">${font.category}</span>
+                    </div>
+                    <span class="font-card-size">${font.size_formatted}</span>
+                </div>
+
+                <div class="font-card-preview" style="font-family:'${font.family}', sans-serif;" title="Live Typography Preview">
+                    ${previewText}
+                </div>
+
+                <div class="font-card-footer">
+                    <div class="font-card-meta-left">
+                        ${font.is_installed ? `
+                            <span class="badge-font-status badge-font-installed">
+                                <svg data-lucide="check" width="10" height="10"></svg>
+                                <span>Installed</span>
+                            </span>
+                        ` : `
+                            <span class="badge-font-status badge-font-missing">
+                                <svg data-lucide="alert-triangle" width="10" height="10"></svg>
+                                <span>Missing (.ttf)</span>
+                            </span>
+                        `}
+                    </div>
+                    <div class="font-card-actions">
+                        ${font.is_installed ? `
+                            <button type="button" class="btn-font-action btn-font-redownload" title="Re-download Font" data-action="redownload" data-id="${font.id}">
+                                <svg data-lucide="rotate-ccw" width="10" height="10"></svg>
+                                <span>Re-sync</span>
+                            </button>
+                            <button type="button" class="btn-font-action btn-font-delete" title="Delete Font" data-action="delete" data-id="${font.id}">
+                                <svg data-lucide="trash-2" width="11" height="11"></svg>
+                            </button>
+                        ` : `
+                            <button type="button" class="btn-font-action btn-font-download" title="Download TrueType Font" data-action="download" data-id="${font.id}">
+                                <svg data-lucide="download" width="11" height="11"></svg>
+                                <span>Download (.ttf)</span>
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `;
+
+            // Wire action buttons
+            const dlBtn = card.querySelector('[data-action="download"]');
+            if (dlBtn) {
+                dlBtn.addEventListener('click', () => downloadSingleFont(font.id, dlBtn));
+            }
+
+            const redlBtn = card.querySelector('[data-action="redownload"]');
+            if (redlBtn) {
+                redlBtn.addEventListener('click', () => downloadSingleFont(font.id, redlBtn));
+            }
+
+            const delBtn = card.querySelector('[data-action="delete"]');
+            if (delBtn) {
+                delBtn.addEventListener('click', () => deleteFont(font.id));
+            }
+
+            el.fontsStatusList.appendChild(card);
+        });
+
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function downloadSingleFont(fontId, btnElement) {
+        if (btnElement) {
+            btnElement.disabled = true;
+            btnElement.innerHTML = `<span>Downloading...</span>`;
         }
 
-        if (el.brollDurationInput) {
-            el.brollDurationInput.addEventListener('change', (e) => {
-                broll.duration = parseFloat(e.target.value) || 3.0;
-            });
+        fetch('/api/caption-studio/fonts/download', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ font_id: fontId })
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                if (res.family && res.static_url) {
+                    registerDynamicFontFace(res.family, res.static_url);
+                }
+                showToast(`✓ ${res.name || 'Font'} installed successfully!`, 'success', 2500);
+                loadFontManagerCatalog();
+            } else {
+                showToast(res.error || 'Font download failed', 'error');
+                if (btnElement) {
+                    btnElement.disabled = false;
+                    btnElement.innerHTML = `<span>Download (.ttf)</span>`;
+                }
+            }
+        })
+        .catch(err => {
+            showToast(`Download error: ${err.message}`, 'error');
+            if (btnElement) btnElement.disabled = false;
+        });
+    }
+
+    function downloadAllMissingFonts() {
+        showToast('Downloading all missing creator fonts from repository...', 'info', 3000);
+        if (el.downloadAllFontsBtn) el.downloadAllFontsBtn.disabled = true;
+        if (el.bannerDownloadAllBtn) el.bannerDownloadAllBtn.disabled = true;
+
+        fetch('/api/caption-studio/fonts/download', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ download_all: true })
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (el.downloadAllFontsBtn) el.downloadAllFontsBtn.disabled = false;
+            if (el.bannerDownloadAllBtn) el.bannerDownloadAllBtn.disabled = false;
+
+            if (res.success) {
+                showToast(`✓ All missing fonts downloaded (${res.installed_count} installed)!`, 'success', 3500);
+                loadFontManagerCatalog();
+            } else {
+                showToast(res.error || 'Failed to download all fonts', 'error');
+            }
+        })
+        .catch(err => {
+            if (el.downloadAllFontsBtn) el.downloadAllFontsBtn.disabled = false;
+            if (el.bannerDownloadAllBtn) el.bannerDownloadAllBtn.disabled = false;
+            showToast(`Batch download error: ${err.message}`, 'error');
+        });
+    }
+
+    function uploadFontFile(file) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext !== 'ttf' && ext !== 'otf') {
+            showToast('Only .ttf and .otf font files are supported', 'warning');
+            return;
+        }
+
+        showToast(`Uploading ${file.name}...`, 'info', 2000);
+        const formData = new FormData();
+        formData.append('font', file);
+
+        fetch('/api/caption-studio/fonts/upload', {
+            method: 'POST',
+            body: formData
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                if (res.family && res.static_url) {
+                    registerDynamicFontFace(res.family, res.static_url);
+                }
+                showToast(`✓ Font ${res.name || file.name} uploaded & registered!`, 'success', 3000);
+                loadFontManagerCatalog();
+            } else {
+                showToast(res.error || 'Failed to upload font', 'error');
+            }
+        })
+        .catch(err => showToast(`Upload error: ${err.message}`, 'error'));
+    }
+
+    function deleteFont(fontId) {
+        if (!confirm('Are you sure you want to delete this font file from the server?')) return;
+
+        fetch(`/api/caption-studio/fonts/${encodeURIComponent(fontId)}`, {
+            method: 'DELETE'
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                showToast(res.message || 'Font file deleted', 'info', 2500);
+                loadFontManagerCatalog();
+            } else {
+                showToast(res.error || 'Failed to delete font', 'error');
+            }
+        })
+        .catch(err => showToast(`Delete error: ${err.message}`, 'error'));
+    }
+
+    function registerDynamicFontFace(family, staticUrl) {
+        if (!family || !staticUrl) return;
+
+        // 1. Modern CSS Font Loading API
+        try {
+            const fontFace = new FontFace(family, `url(${staticUrl}) format('truetype')`);
+            fontFace.load().then(loaded => {
+                document.fonts.add(loaded);
+            }).catch(e => console.warn('FontFace API load warning:', e));
+        } catch (e) {}
+
+        // 2. Fallback dynamic <style> injection
+        const cleanId = `fontface_${family.replace(/[^a-zA-Z0-9]/g, '_')}`;
+        let styleTag = document.getElementById(cleanId);
+        if (!styleTag) {
+            styleTag = document.createElement('style');
+            styleTag.id = cleanId;
+            document.head.appendChild(styleTag);
+        }
+        styleTag.textContent = `@font-face { font-family: '${family}'; src: url('${staticUrl}') format('truetype'); font-display: swap; }`;
+    }
+
+    function syncFontAvailabilityIndicator(currentFontFamily) {
+        if (!el.fontAvailabilityIndicator || !currentFontFamily) return;
+
+        const catalog = state.fontsCatalog || [];
+        const matched = catalog.find(f =>
+            f.family.toLowerCase() === currentFontFamily.toLowerCase() ||
+            f.name.toLowerCase() === currentFontFamily.toLowerCase()
+        );
+
+        const isInstalled = matched ? matched.is_installed : true; // standard fallback assumption if not in catalog
+
+        if (isInstalled) {
+            el.fontAvailabilityIndicator.style.background = 'rgba(16, 185, 129, 0.08)';
+            el.fontAvailabilityIndicator.style.borderColor = 'rgba(16, 185, 129, 0.25)';
+            el.fontAvailabilityIndicator.style.color = '#10B981';
+            if (el.fontStatusDot) el.fontStatusDot.style.background = '#10B981';
+            if (el.fontStatusText) el.fontStatusText.textContent = `${currentFontFamily} is installed (.ttf)`;
+            if (el.fontMissingDownloadBtn) el.fontMissingDownloadBtn.style.display = 'none';
+        } else {
+            el.fontAvailabilityIndicator.style.background = 'rgba(245, 158, 11, 0.12)';
+            el.fontAvailabilityIndicator.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+            el.fontAvailabilityIndicator.style.color = '#F59E0B';
+            if (el.fontStatusDot) el.fontStatusDot.style.background = '#F59E0B';
+            if (el.fontStatusText) el.fontStatusText.textContent = `⚠️ ${currentFontFamily} is not installed locally`;
+            if (el.fontMissingDownloadBtn) {
+                el.fontMissingDownloadBtn.style.display = 'inline-flex';
+                el.fontMissingDownloadBtn.textContent = 'Download .TTF';
+            }
         }
     }
 })();

@@ -211,6 +211,7 @@ class ClipGenerator:
         existing_names=None,
         prefix=None,
         format_str=None,
+        title=None,
     ):
         """
         Build a clip filename based on naming mode.
@@ -220,13 +221,27 @@ class ClipGenerator:
         existing_names : optional set of already-used filenames to avoid duplicates
         prefix         : optional custom user prefix (e.g. 'Clip_', 'Short_')
         format_str     : optional index numbering format ('001', '01', '1')
+        title          : optional AI-generated hook title for content slug
         """
         existing_names = existing_names or set()
         base_name = None
         target_naming = naming if naming is not None else getattr(config, "DEFAULT_NAMING", config.NAME_CONTENT)
 
         if target_naming == config.NAME_CONTENT:
-            base_name = self._get_content_name(transcript, start_time, duration, index, prefix=prefix, format_str=format_str)
+            if title and str(title).strip():
+                title_str = str(title).strip()
+                try:
+                    from utils.hinglish_transliterator import devanagari_to_hinglish, is_urdu_or_arabic
+                    if any(0x0900 <= ord(c) <= 0x097F for c in title_str) or is_urdu_or_arabic(title_str):
+                        title_str = devanagari_to_hinglish(title_str)
+                except Exception:
+                    pass
+                clean_title = re.sub(r"[^\w\s-]", "", title_str).strip()
+                clean_title = re.sub(r"[-\s]+", "_", clean_title).strip("_")
+                if clean_title:
+                    base_name = clean_title[:48]
+            if not base_name:
+                base_name = self._get_content_name(transcript, start_time, duration, index, prefix=None, format_str=None)
         elif target_naming == config.NAME_SEQUENTIAL:
             fmt = format_str or "001"
             if fmt == "1":
@@ -641,8 +656,9 @@ class ClipGenerator:
             if len(scenes) > 1 and duration < min(min_dur * 0.7, 45.0):
                 continue
 
+            scene_title = scene.get("title") if isinstance(scene, dict) else None
             filename = self._build_clip_name(
-                pos, naming, transcript, start, duration, used_names, prefix=prefix, format_str=format_str
+                pos, naming, transcript, start, duration, used_names, prefix=prefix, format_str=format_str, title=scene_title
             )
             output_file = config.CLIPS_DIR / filename
 
@@ -710,8 +726,9 @@ class ClipGenerator:
             if duration > config.MAX_CLIP_DURATION:
                 duration = config.MAX_CLIP_DURATION
 
+            scene_title = scene.get("title") if isinstance(scene, dict) else None
             filename = self._build_clip_name(
-                index, naming, transcript, start, duration, used_names, prefix=prefix, format_str=format_str
+                index, naming, transcript, start, duration, used_names, prefix=prefix, format_str=format_str, title=scene_title
             )
             output_file = config.CLIPS_DIR / filename
 

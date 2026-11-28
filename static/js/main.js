@@ -1127,6 +1127,7 @@ function collectSettings() {
     const uploadedSubFile = (useUploadedSubs && state.uploadedSubtitle) ? state.uploadedSubtitle : null;
 
     const settings = {
+        clipping_engine: document.getElementById('cfgClippingEngineSelect')?.value || document.getElementById('cfgClippingEngine')?.value || 'offline',
         language: document.getElementById('langTranscript') ? document.getElementById('langTranscript').value : 'auto',
         subtitle_language: document.getElementById('langSubtitle') ? document.getElementById('langSubtitle').value : 'auto',
         aspect: checkedAspect ? checkedAspect.value : '9:16',
@@ -1147,19 +1148,6 @@ function collectSettings() {
         use_uploaded_subtitles: useUploadedSubs,
         uploaded_subtitle_file: uploadedSubFile,
 
-        // 3. Scene Detection & Anti-Micro-Clip Scene Merger
-        scene_detection_enabled: document.getElementById('sceneDetectionToggle') ? document.getElementById('sceneDetectionToggle').checked : true,
-        scene_threshold: document.getElementById('sceneThresholdRange') ? parseFloat(document.getElementById('sceneThresholdRange').value) : 27.0,
-        scene_merger_enabled: document.getElementById('sceneMergerToggle') ? document.getElementById('sceneMergerToggle').checked : true,
-        min_clip_duration: document.getElementById('minClipDuration') ? parseInt(document.getElementById('minClipDuration').value, 10) : 60,
-        target_clip_duration: document.getElementById('targetClipDuration') ? parseInt(document.getElementById('targetClipDuration').value, 10) : 75,
-        max_clip_duration: document.getElementById('maxClipDuration') ? parseInt(document.getElementById('maxClipDuration').value, 10) : 120,
-
-        // 4. Silence & Dead-Air Detection
-        silence_trimming_enabled: document.getElementById('silenceHandlingToggle') ? document.getElementById('silenceHandlingToggle').checked : true,
-        silence_threshold_db: document.getElementById('silenceThresholdDb') ? parseFloat(document.getElementById('silenceThresholdDb').value) : -30.0,
-        min_silence_duration: document.getElementById('minSilenceDuration') ? parseFloat(document.getElementById('minSilenceDuration').value) : 0.5,
-
         // 5. Smart Reframe & Face Tracking
         smart_reframe_enabled: document.getElementById('smartReframeToggle') ? document.getElementById('smartReframeToggle').checked : true,
         reframe_mode: document.getElementById('faceTrackingMode') ? document.getElementById('faceTrackingMode').value : 'smart',
@@ -1169,12 +1157,6 @@ function collectSettings() {
         audio_energy_enabled: document.getElementById('audioEnergyToggle') ? document.getElementById('audioEnergyToggle').checked : true,
         motion_detection_enabled: document.getElementById('motionDetectionToggle') ? document.getElementById('motionDetectionToggle').checked : true,
         emotion_detection_enabled: document.getElementById('emotionDetectionToggle') ? document.getElementById('emotionDetectionToggle').checked : true,
-
-        // 7. Viral Scoring & Clip Ranking
-        viral_ranking_enabled: document.getElementById('viralRankingToggle') ? document.getElementById('viralRankingToggle').checked : true,
-        min_viral_score: document.getElementById('minViralScoreRange') ? parseFloat(document.getElementById('minViralScoreRange').value) : 50.0,
-        hook_detection_enabled: document.getElementById('hookDetectionToggle') ? document.getElementById('hookDetectionToggle').checked : true,
-        keyword_extraction_enabled: document.getElementById('keywordExtractionToggle') ? document.getElementById('keywordExtractionToggle').checked : true,
 
         // 8. Subtitles & Burn-In
         subtitle_enabled: document.getElementById('subtitleEnabled') ? document.getElementById('subtitleEnabled').checked : true,
@@ -1198,10 +1180,7 @@ function collectSettings() {
         // 10. Audio Loudness Normalization
         audio_normalization_enabled: document.getElementById('audioNormalizationToggle') ? document.getElementById('audioNormalizationToggle').checked : true,
 
-        // 11. SupoClip AI Workflows & Advanced Features
-        workflow: document.getElementById('selectedWorkflow') ? document.getElementById('selectedWorkflow').value : 'highlights',
-        workflow_topic: document.getElementById('workflowTopicInput') ? document.getElementById('workflowTopicInput').value : '',
-        workflow_part_count: document.getElementById('workflowPartCountSelect') ? parseInt(document.getElementById('workflowPartCountSelect').value, 10) : 3,
+        // 11. Advanced Features
         hook_title_enabled: document.getElementById('hookTitleToggle') ? document.getElementById('hookTitleToggle').checked : true,
         contextual_emoji_enabled: document.getElementById('contextualEmojiToggle') ? document.getElementById('contextualEmojiToggle').checked : true,
         broll_enabled: document.getElementById('brollToggle') ? document.getElementById('brollToggle').checked : true,
@@ -4122,6 +4101,13 @@ function restoreClipSettings() {
                 aspectRadio.closest('.aspect-option-card, .aspect-card')?.classList.add('selected');
             }
         }
+        if (s.clipping_engine) {
+            const eng = s.clipping_engine === 'online' ? 'online' : 'offline';
+            const hiddenEng = document.getElementById('cfgClippingEngine');
+            const selEng = document.getElementById('cfgClippingEngineSelect');
+            if (hiddenEng) hiddenEng.value = eng;
+            if (selEng) selEng.value = eng;
+        }
         if (s.language && document.getElementById('langTranscript')) {
             document.getElementById('langTranscript').value = s.language;
         }
@@ -4144,6 +4130,7 @@ function restoreClipSettings() {
         if (s.naming) {
             const namingRadio = document.querySelector(`input[name="naming"][value="${s.naming}"]`);
             if (namingRadio) namingRadio.checked = true;
+            if (typeof window.updateNamingUIState === 'function') window.updateNamingUIState();
         }
         if (s.caption_enabled !== undefined && document.getElementById('captionEnabled')) {
             document.getElementById('captionEnabled').checked = s.caption_enabled;
@@ -4669,39 +4656,71 @@ if (previewLink) {
 }
 
 // -------------------------------------------------------------
-// SupoClip 5-Mode Workflows & 1-Click Social Publishing Engine
+// Clipping Mode Selector & Clip Naming Mutual Blur/Fade UX
 // -------------------------------------------------------------
-(function initSupoClipWorkflowsAndSocial() {
-    // 1. Workflow Cards Selection
-    const cards = document.querySelectorAll('.workflow-card');
-    cards.forEach(card => {
-        card.addEventListener('click', () => {
-            cards.forEach(c => {
-                c.classList.remove('active');
-                c.style.border = '1px solid var(--border)';
-                c.style.background = 'var(--surface-2)';
-            });
-            card.classList.add('active');
-            card.style.border = '2px solid var(--primary)';
-            card.style.background = 'rgba(238, 77, 45, 0.08)';
-
-            const wf = card.getAttribute('data-workflow');
-            const selInput = document.getElementById('selectedWorkflow');
-            if (selInput) selInput.value = wf;
-
-            const badge = document.getElementById('activeWorkflowBadge');
-            if (badge) {
-                const icons = { highlights: '🌟', series: '📖', topic: '🎯', recap: '📋', trailer: '🎬' };
-                badge.textContent = `${icons[wf] || '★'} ${wf.charAt(0).toUpperCase() + wf.slice(1)} Mode`;
-            }
-
-            const topicRow = document.getElementById('workflowTopicRow');
-            if (topicRow) topicRow.style.display = wf === 'topic' ? 'block' : 'none';
-
-            const seriesRow = document.getElementById('workflowSeriesRow');
-            if (seriesRow) seriesRow.style.display = wf === 'series' ? 'flex' : 'none';
+(function initModeAndNamingUX() {
+    const modeSelect = document.getElementById('cfgClippingEngineSelect');
+    const modeHidden = document.getElementById('cfgClippingEngine');
+    if (modeSelect && modeHidden) {
+        modeSelect.addEventListener('change', () => {
+            modeHidden.value = modeSelect.value;
+            if (typeof saveSettings === 'function') saveSettings();
         });
+    }
+
+    function updateNamingUIState() {
+        const checked = document.querySelector('input[name="naming"]:checked');
+        const mode = checked ? checked.value : 'content';
+        const cardContent = document.getElementById('namingCardContent');
+        const cardSeq = document.getElementById('namingCardSequential');
+        const seqFields = document.getElementById('namingSequentialFields');
+        const prefixInput = document.getElementById('clipNamingPrefix');
+        const formatSelect = document.getElementById('clipNamingFormat');
+
+        if (mode === 'content') {
+            if (cardContent) {
+                cardContent.classList.add('active');
+                cardContent.style.opacity = '1';
+                cardContent.style.filter = 'none';
+            }
+            if (cardSeq) {
+                cardSeq.classList.remove('active');
+                cardSeq.style.opacity = '0.45';
+                cardSeq.style.filter = 'blur(1px)';
+            }
+            if (seqFields) {
+                seqFields.style.opacity = '0.4';
+                seqFields.style.filter = 'blur(1.2px)';
+                seqFields.style.pointerEvents = 'none';
+            }
+            if (prefixInput) prefixInput.disabled = true;
+            if (formatSelect) formatSelect.disabled = true;
+        } else {
+            if (cardContent) {
+                cardContent.classList.remove('active');
+                cardContent.style.opacity = '0.45';
+                cardContent.style.filter = 'blur(1px)';
+            }
+            if (cardSeq) {
+                cardSeq.classList.add('active');
+                cardSeq.style.opacity = '1';
+                cardSeq.style.filter = 'none';
+            }
+            if (seqFields) {
+                seqFields.style.opacity = '1';
+                seqFields.style.filter = 'none';
+                seqFields.style.pointerEvents = 'auto';
+            }
+            if (prefixInput) prefixInput.disabled = false;
+            if (formatSelect) formatSelect.disabled = false;
+        }
+    }
+
+    window.updateNamingUIState = updateNamingUIState;
+    document.querySelectorAll('input[name="naming"]').forEach(r => {
+        r.addEventListener('change', updateNamingUIState);
     });
+    updateNamingUIState();
 
     // 2. Social Publishing & Feedback Loop
     const socialModal = document.getElementById('socialPublishModal');

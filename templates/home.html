@@ -65,6 +65,12 @@
         <div class="app-main">
             <!-- Sidebar Navigation -->
             <aside class="app-sidebar" id="appSidebar">
+                <div class="sidebar-header">
+                    <a href="/dashboard" class="sidebar-new-btn" id="btnHomeNewProject">
+                        <svg data-lucide="plus" width="16" height="16"></svg>
+                        <span>New Project</span>
+                    </a>
+                </div>
                 <nav class="sidebar-nav">
                     <div class="nav-section-label">Workspaces</div>
                     <a href="/" class="sidebar-item active" data-tooltip="Home & Projects">
@@ -115,33 +121,33 @@
             <main class="app-workspace">
                 <div class="workspace-content">
                     
-                    <!-- 1. Compact Welcome / Hero Section -->
-                    <section class="home-hero-compact" aria-label="Welcome banner">
-                        <div class="home-hero-glow"></div>
-                        <div class="home-hero-content">
-                            <h1 class="home-hero-title">
-                                Welcome to <span class="text-accent">UpClip Studio</span>
-                            </h1>
-                            <div class="home-hero-tags">
-                                <span class="hero-tag-pill">
-                                    <svg data-lucide="mic" width="12" height="12"></svg>
-                                    <span>Whisper AI Speech Engine</span>
-                                </span>
-                                <span class="hero-tag-pill">
-                                    <svg data-lucide="clapperboard" width="12" height="12"></svg>
-                                    <span>24 Creator Caption Presets</span>
-                                </span>
-                            </div>
-                        </div>
-                    </section>
-
-                    <!-- 2. Two Primary Workspace Cards -->
+                    <!-- 1. Primary Workspaces + Welcome 3-Card Single-Row Layout -->
                     <section class="home-workspaces-section" aria-labelledby="headingWorkspaces">
-                        <div class="home-workspaces-header">
-                            <h2 id="headingWorkspaces" class="section-heading-sm">Primary Workspaces</h2>
+                        <div class="home-workspaces-header" style="margin-bottom: var(--space-3);">
+                            <h2 id="headingWorkspaces" class="section-heading-sm">Workspace</h2>
                         </div>
                         <div class="home-workspaces-grid">
-                            <!-- Card 1: AI Clip Studio -->
+                            <!-- Card 1: Welcome to UpClip Studio -->
+                            <div class="workspace-card home-hero-compact" aria-label="Welcome banner" style="margin-bottom:0; justify-content:space-between;">
+                                <div class="home-hero-glow"></div>
+                                <div class="home-hero-content" style="position:relative; z-index:1;">
+                                    <h1 class="home-hero-title" style="font-size:20px; margin-bottom:10px;">
+                                        Welcome to <span class="text-accent">UpClip Studio</span>
+                                    </h1>
+                                    <div class="home-hero-tags">
+                                        <span class="hero-tag-pill">
+                                            <svg data-lucide="mic" width="12" height="12"></svg>
+                                            <span>Whisper AI Speech Engine</span>
+                                        </span>
+                                        <span class="hero-tag-pill">
+                                            <svg data-lucide="clapperboard" width="12" height="12"></svg>
+                                            <span>24 Creator Caption Presets</span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Card 2: AI Clip Studio -->
                             <div class="workspace-card workspace-card-clip">
                                 <div class="workspace-card-glow clip-glow"></div>
                                 <div class="workspace-card-top">
@@ -161,7 +167,7 @@
                                 </div>
                             </div>
 
-                            <!-- Card 2: Caption Studio -->
+                            <!-- Card 3: Caption Studio -->
                             <div class="workspace-card workspace-card-caption">
                                 <div class="workspace-card-glow caption-glow"></div>
                                 <div class="workspace-card-top">

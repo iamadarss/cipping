@@ -344,21 +344,10 @@
                                             </svg>
                                             AI Clip Configuration &amp; Engine Settings
                                         </h2>
-                                        <p class="settings-workspace-sub">Customize and toggle every single AI function:
-                                            Whisper speech engine, uploaded subtitles, scene detection, face tracking,
-                                            viral scoring, and captions.</p>
+                                        <p class="settings-workspace-sub">Customize and toggle AI clipping mode,
+                                            Whisper speech engine, uploaded subtitles, face tracking, and captions.</p>
                                     </div>
                                     <div class="settings-header-actions">
-                                        <button type="button" class="btn btn-secondary btn-sm"
-                                            id="btnToggleAllSettings">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                                stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                stroke-linejoin="round">
-                                                <polyline points="7 13 12 18 17 13"></polyline>
-                                                <polyline points="7 6 12 11 17 6"></polyline>
-                                            </svg>
-                                            <span id="btnToggleAllText">Collapse All</span>
-                                        </button>
                                         <span class="step-badge-pill">Step 02 Config</span>
                                     </div>
                                 </div>
@@ -388,128 +377,29 @@
                                     </button>
                                 </div>
 
-                                <!-- SupoClip 5-Mode AI Workflow Selector -->
-                                <div class="card"
-                                    style="margin-bottom: var(--space-4); padding: var(--space-4); border: 1px solid var(--border-strong); background: var(--surface-1);">
-                                    <div
-                                        style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
-                                        <div>
-                                            <h3
-                                                style="font-size: 15px; font-weight: 800; color: var(--text-primary); margin:0; display:flex; align-items:center; gap:8px;">
-                                                <span style="color:var(--primary);">★</span> AI Clipping Workflow Modes
-                                            </h3>
-                                            <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">
-                                                Select your production goal: highlights, multi-part series, topic focus,
-                                                recap, or trailer.</p>
-                                        </div>
-                                        <span class="badge badge-primary" id="activeWorkflowBadge">🌟 Highlights
-                                            Mode</span>
+                                <!-- Simple AI Clipping Mode Selector (Default: Offline | Online) -->
+                                <div class="card clipping-engine-mode-card"
+                                    style="margin-bottom: var(--space-4); padding: 14px 16px; border: 1px solid var(--border-strong); background: var(--surface-1); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+                                    <div>
+                                        <h3
+                                            style="font-size: 14px; font-weight: 800; color: var(--text-primary); margin:0; display:flex; align-items:center; gap:8px;">
+                                            <svg data-lucide="cpu" width="16" height="16"
+                                                style="color:var(--primary);"></svg>
+                                            <span>Mode</span>
+                                        </h3>
+                                        <p style="font-size: 11.5px; color: var(--text-muted); margin: 2px 0 0 0;">
+                                            Offline uses your local embedding model; Online uses your configured API
+                                            provider.
+                                        </p>
                                     </div>
-
-                                    <div class="workflow-cards-grid"
-                                        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;">
-                                        <div class="workflow-card active" data-workflow="highlights"
-                                            id="wfCardHighlights"
-                                            style="cursor:pointer; padding:12px; border-radius:8px; border:2px solid var(--primary); background:rgba(238, 77, 45, 0.08); transition:all 0.2s ease;">
-                                            <div
-                                                style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:var(--primary);">
-                                                <span>STANDALONE</span>
-                                                <span
-                                                    style="background:var(--primary); color:#fff; border-radius:10px; padding:1px 6px;">VIRAL</span>
-                                            </div>
-                                            <div style="font-size:20px; margin:6px 0 2px 0;">🌟</div>
-                                            <div style="font-size:13px; font-weight:800; color:var(--text-primary);">
-                                                Highlights</div>
-                                            <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                                                Top standalone viral moments with 4-pillar scoring.</div>
-                                        </div>
-
-                                        <div class="workflow-card" data-workflow="series" id="wfCardSeries"
-                                            style="cursor:pointer; padding:12px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); transition:all 0.2s ease;">
-                                            <div
-                                                style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:var(--text-muted);">
-                                                <span>EPISODIC</span>
-                                                <span
-                                                    style="background:var(--surface-3); color:var(--text-secondary); border-radius:10px; padding:1px 6px;">PARTS</span>
-                                            </div>
-                                            <div style="font-size:20px; margin:6px 0 2px 0;">📖</div>
-                                            <div style="font-size:13px; font-weight:800; color:var(--text-primary);">
-                                                Series</div>
-                                            <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                                                Chronological numbered episodes (Part 1, 2...).</div>
-                                        </div>
-
-                                        <div class="workflow-card" data-workflow="topic" id="wfCardTopic"
-                                            style="cursor:pointer; padding:12px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); transition:all 0.2s ease;">
-                                            <div
-                                                style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:var(--text-muted);">
-                                                <span>KEYWORD</span>
-                                                <span
-                                                    style="background:var(--surface-3); color:var(--text-secondary); border-radius:10px; padding:1px 6px;">FILTER</span>
-                                            </div>
-                                            <div style="font-size:20px; margin:6px 0 2px 0;">🎯</div>
-                                            <div style="font-size:13px; font-weight:800; color:var(--text-primary);">
-                                                Topic Focus</div>
-                                            <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                                                Targeted clips on your specific topic or subject.</div>
-                                        </div>
-
-                                        <div class="workflow-card" data-workflow="recap" id="wfCardRecap"
-                                            style="cursor:pointer; padding:12px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); transition:all 0.2s ease;">
-                                            <div
-                                                style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:var(--text-muted);">
-                                                <span>SUMMARY</span>
-                                                <span
-                                                    style="background:var(--surface-3); color:var(--text-secondary); border-radius:10px; padding:1px 6px;">BADGES</span>
-                                            </div>
-                                            <div style="font-size:20px; margin:6px 0 2px 0;">📋</div>
-                                            <div style="font-size:13px; font-weight:800; color:var(--text-primary);">
-                                                Recap</div>
-                                            <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                                                Key points with on-screen point badges (Point 1, 2).</div>
-                                        </div>
-
-                                        <div class="workflow-card" data-workflow="trailer" id="wfCardTrailer"
-                                            style="cursor:pointer; padding:12px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); transition:all 0.2s ease;">
-                                            <div
-                                                style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:var(--text-muted);">
-                                                <span>HYPE</span>
-                                                <span
-                                                    style="background:var(--surface-3); color:var(--text-secondary); border-radius:10px; padding:1px 6px;">TEASER</span>
-                                            </div>
-                                            <div style="font-size:20px; margin:6px 0 2px 0;">🎬</div>
-                                            <div style="font-size:13px; font-weight:800; color:var(--text-primary);">
-                                                Trailer</div>
-                                            <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                                                Fast-cut hype teaser (15-35s) to drive full views.</div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Workflow Dynamic Inputs -->
-                                    <div id="workflowTopicRow"
-                                        style="display:none; margin-top: 12px; padding: 10px; background: var(--surface-2); border-radius: 6px; border: 1px solid var(--border);">
-                                        <label
-                                            style="font-size: 12px; font-weight: 700; color: var(--text-primary); display:block; margin-bottom:4px;">🎯
-                                            Specify Topic / Keyword Filter:</label>
-                                        <input type="text" id="workflowTopicInput" class="form-control"
-                                            placeholder="e.g. AI Technology, Bitcoin, Productivity, Diet"
-                                            style="padding: 8px 12px; font-weight: 600;">
-                                    </div>
-
-                                    <div id="workflowSeriesRow"
-                                        style="display:none; margin-top: 12px; padding: 10px; background: var(--surface-2); border-radius: 6px; border: 1px solid var(--border); display:none; align-items:center; gap: 12px;">
-                                        <label
-                                            style="font-size: 12px; font-weight: 700; color: var(--text-primary); margin:0;">📖
-                                            Series Episodes Count:</label>
-                                        <select id="workflowPartCountSelect" class="form-control"
-                                            style="width: 130px; font-weight: 700;">
-                                            <option value="2">2 Parts</option>
-                                            <option value="3" selected>3 Parts</option>
-                                            <option value="4">4 Parts</option>
-                                            <option value="5">5 Parts</option>
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <select id="cfgClippingEngineSelect" class="form-control"
+                                            style="min-width: 220px; font-weight: 700;">
+                                            <option value="offline" selected>Offline (Local Model)</option>
+                                            <option value="online">Online (Configured API Provider)</option>
                                         </select>
+                                        <input type="hidden" id="cfgClippingEngine" value="offline">
                                     </div>
-                                    <input type="hidden" id="selectedWorkflow" value="highlights">
                                 </div>
 
                                 <!-- 2-Column Balanced Settings Grid -->
@@ -637,294 +527,6 @@
                                                                 <option value="center">Static Center Crop (No Dynamic
                                                                     Panning)</option>
                                                             </select>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- SECTION 2: SCENE DETECTION & CLIPPING STRATEGY -->
-                                        <div class="settings-group-card settings-accordion-item open" id="sec-clipmode">
-                                            <div class="settings-accordion-header" tabindex="0" role="button"
-                                                aria-expanded="true">
-                                                <div class="settings-title-left">
-                                                    <span class="settings-sec-num">2</span>
-                                                    <div class="settings-icon-bubble" data-feature="scene_detection"
-                                                        role="button" tabindex="0"
-                                                        title="Click for feature guide &amp; details">
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                            stroke="currentColor" stroke-width="2"
-                                                            stroke-linecap="round" stroke-linejoin="round">
-                                                            <circle cx="6" cy="6" r="3"></circle>
-                                                            <circle cx="6" cy="18" r="3"></circle>
-                                                            <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
-                                                            <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
-                                                            <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
-                                                        </svg>
-                                                    </div>
-                                                    <div>
-                                                        <h4 class="settings-group-title">Scene Detection &amp; Clipping
-                                                            Mode</h4>
-                                                        <span class="settings-group-desc">Intelligent camera cut
-                                                            detection &amp; selection strategy</span>
-                                                    </div>
-                                                </div>
-                                                <div style="display:flex; align-items:center; gap:8px;">
-                                                    <label class="switch-control" onclick="event.stopPropagation();">
-                                                        <input type="checkbox" id="sceneDetectionToggle" checked>
-                                                        <span class="switch-track"><span
-                                                                class="switch-thumb"></span></span>
-                                                        <span class="switch-status-pill active"
-                                                            id="sceneDetectionStatus">ON</span>
-                                                    </label>
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round" class="accordion-chevron">
-                                                        <polyline points="6 9 12 15 18 9"></polyline>
-                                                    </svg>
-                                                </div>
-                                            </div>
-                                            <div class="settings-accordion-content" style="display:block;">
-                                                <div id="sceneDetectionSubfields" class="engine-subfields-wrapper">
-                                                    <!-- Sensitivity Range Slider -->
-                                                    <div class="form-group" style="margin-top: var(--space-2);">
-                                                        <div
-                                                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-                                                            <label style="margin:0;">Scene Cut Sensitivity
-                                                                (Threshold)</label>
-                                                            <span class="slider-badge"
-                                                                id="sceneThresholdDisplay">27.00</span>
-                                                        </div>
-                                                        <input type="range" id="sceneThresholdRange" min="15" max="45"
-                                                            value="27" step="0.5" class="slider-input">
-                                                        <div
-                                                            style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-top:2px;">
-                                                            <span>More Cuts (Sensitive - 15)</span>
-                                                            <span>Fewer Cuts (Conservative - 45)</span>
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="option-grid vertical"
-                                                        style="margin-top: var(--space-3);">
-                                                        <label class="option-card">
-                                                            <input type="radio" name="clipmode" value="ai" checked>
-                                                            <div class="option-label">
-                                                                <svg width="15" height="15" viewBox="0 0 24 24"
-                                                                    fill="none" stroke="var(--primary)" stroke-width="2"
-                                                                    stroke-linecap="round" stroke-linejoin="round"
-                                                                    style="margin-right:6px;">
-                                                                    <path
-                                                                        d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
-                                                                </svg>
-                                                                AI Auto Decisions (Recommended)
-                                                            </div>
-                                                            <div class="option-sub">AI analyzes audio dynamics, speech
-                                                                density &amp; scene cuts to automatically pick the most
-                                                                engaging highlights.</div>
-                                                        </label>
-                                                        <label class="option-card">
-                                                            <input type="radio" name="clipmode" value="duration">
-                                                            <div class="option-label">
-                                                                <svg width="15" height="15" viewBox="0 0 24 24"
-                                                                    fill="none" stroke="currentColor" stroke-width="2"
-                                                                    stroke-linecap="round" stroke-linejoin="round"
-                                                                    style="margin-right:6px;">
-                                                                    <circle cx="12" cy="12" r="10"></circle>
-                                                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                                                </svg>
-                                                                Fixed Clip Duration
-                                                            </div>
-                                                            <div class="option-sub">Specify exact target seconds for
-                                                                each generated clip (e.g. 30s, 60s).</div>
-                                                        </label>
-                                                        <label class="option-card">
-                                                            <input type="radio" name="clipmode" value="count">
-                                                            <div class="option-label">
-                                                                <svg width="15" height="15" viewBox="0 0 24 24"
-                                                                    fill="none" stroke="currentColor" stroke-width="2"
-                                                                    stroke-linecap="round" stroke-linejoin="round"
-                                                                    style="margin-right:6px;">
-                                                                    <line x1="4" y1="9" x2="20" y2="9"></line>
-                                                                    <line x1="4" y1="15" x2="20" y2="15"></line>
-                                                                    <line x1="10" y1="3" x2="8" y2="21"></line>
-                                                                    <line x1="16" y1="3" x2="14" y2="21"></line>
-                                                                </svg>
-                                                                Target Clip Count
-                                                            </div>
-                                                            <div class="option-sub">Extract a specific target number of
-                                                                clips from the video.</div>
-                                                        </label>
-                                                    </div>
-
-                                                    <!-- Conditional Duration Fields -->
-                                                    <div id="durationSettings" class="conditional" hidden
-                                                        style="margin-top: var(--space-3);">
-                                                        <div class="form-row">
-                                                            <div class="form-group">
-                                                                <label>Clip Duration (seconds)</label>
-                                                                <input type="number" id="clipDuration" min="5" max="300"
-                                                                    value="30" class="form-control">
-                                                            </div>
-                                                            <div class="form-group">
-                                                                <label>Clip Count</label>
-                                                                <select id="clipCountMode" class="form-control">
-                                                                    <option value="all">All possible clips</option>
-                                                                    <option value="custom">Custom count</option>
-                                                                </select>
-                                                            </div>
-                                                        </div>
-                                                        <div class="form-group" id="customCountWrap" hidden
-                                                            style="margin-top: 10px;">
-                                                            <label>Number of clips</label>
-                                                            <input type="number" id="customCount" min="1" max="100"
-                                                                value="5" class="form-control">
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- Conditional Count Fields -->
-                                                    <div id="countSettings" class="conditional" hidden
-                                                        style="margin-top: var(--space-3);">
-                                                        <div class="form-group">
-                                                            <label>How many clips do you want?</label>
-                                                            <input type="number" id="clipCount" min="1" max="100"
-                                                                value="5" class="form-control">
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- SECTION 3: SCENE MERGER & ANTI-MICRO-CLIP -->
-                                        <div class="settings-group-card settings-accordion-item open" id="sec-merger">
-                                            <div class="settings-accordion-header" tabindex="0" role="button"
-                                                aria-expanded="true">
-                                                <div class="settings-title-left">
-                                                    <span class="settings-sec-num">3</span>
-                                                    <div class="settings-icon-bubble" data-feature="scene_merger"
-                                                        role="button" tabindex="0"
-                                                        title="Click for feature guide &amp; details">
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                            stroke="currentColor" stroke-width="2"
-                                                            stroke-linecap="round" stroke-linejoin="round">
-                                                            <rect x="3" y="3" width="18" height="18" rx="2" />
-                                                            <path d="M9 3v18" />
-                                                            <path d="M15 3v18" />
-                                                        </svg>
-                                                    </div>
-                                                    <div>
-                                                        <h4 class="settings-group-title">Anti-Micro-Clip Scene Merger
-                                                        </h4>
-                                                        <span class="settings-group-desc">Eliminates 2-5s micro
-                                                            fragments &amp; enforces Shorts duration floor</span>
-                                                    </div>
-                                                </div>
-                                                <div style="display:flex; align-items:center; gap:8px;">
-                                                    <label class="switch-control" onclick="event.stopPropagation();">
-                                                        <input type="checkbox" id="sceneMergerToggle" checked>
-                                                        <span class="switch-track"><span
-                                                                class="switch-thumb"></span></span>
-                                                        <span class="switch-status-pill active"
-                                                            id="sceneMergerStatus">ON</span>
-                                                    </label>
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round" class="accordion-chevron">
-                                                        <polyline points="6 9 12 15 18 9"></polyline>
-                                                    </svg>
-                                                </div>
-                                            </div>
-                                            <div class="settings-accordion-content" style="display:block;">
-                                                <div id="sceneMergerSubfields" class="engine-subfields-wrapper">
-                                                    <div class="form-row" style="margin-top: var(--space-2);">
-                                                        <div class="form-group">
-                                                            <label>Min Duration Floor (sec)</label>
-                                                            <input type="number" id="minClipDuration" min="60" max="300"
-                                                                value="60" class="form-control">
-                                                            <span
-                                                                style="font-size:10px; color:var(--text-muted); margin-top:2px;">Enforces
-                                                                1 min+ length (no short clips)</span>
-                                                        </div>
-                                                        <div class="form-group">
-                                                            <label>Target Duration (sec)</label>
-                                                            <input type="number" id="targetClipDuration" min="60"
-                                                                max="300" value="75" class="form-control">
-                                                            <span
-                                                                style="font-size:10px; color:var(--text-muted); margin-top:2px;">Optimal
-                                                                length for Shorts/Reels (60-90s)</span>
-                                                        </div>
-                                                        <div class="form-group">
-                                                            <label>Max Duration (sec)</label>
-                                                            <input type="number" id="maxClipDuration" min="60" max="600"
-                                                                value="120" class="form-control">
-                                                            <span
-                                                                style="font-size:10px; color:var(--text-muted); margin-top:2px;">Upper
-                                                                ceiling for a single clip</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- SECTION 4: SILENCE & DEAD-AIR DETECTION -->
-                                        <div class="settings-group-card settings-accordion-item open" id="sec-silence">
-                                            <div class="settings-accordion-header" tabindex="0" role="button"
-                                                aria-expanded="true">
-                                                <div class="settings-title-left">
-                                                    <span class="settings-sec-num">4</span>
-                                                    <div class="settings-icon-bubble" data-feature="silence_detection"
-                                                        role="button" tabindex="0"
-                                                        title="Click for feature guide &amp; details">
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                            stroke="currentColor" stroke-width="2"
-                                                            stroke-linecap="round" stroke-linejoin="round">
-                                                            <path
-                                                                d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z">
-                                                            </path>
-                                                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                                                            <line x1="12" y1="19" x2="12" y2="23"></line>
-                                                            <line x1="8" y1="23" x2="16" y2="23"></line>
-                                                        </svg>
-                                                    </div>
-                                                    <div>
-                                                        <h4 class="settings-group-title">Silence &amp; Dead-Air
-                                                            Detection</h4>
-                                                        <span class="settings-group-desc">Detects awkward pauses &amp;
-                                                            hesitation for tight pacing</span>
-                                                    </div>
-                                                </div>
-                                                <div style="display:flex; align-items:center; gap:8px;">
-                                                    <label class="switch-control" onclick="event.stopPropagation();">
-                                                        <input type="checkbox" id="silenceHandlingToggle" checked>
-                                                        <span class="switch-track"><span
-                                                                class="switch-thumb"></span></span>
-                                                        <span class="switch-status-pill active"
-                                                            id="silenceHandlingStatus">ON</span>
-                                                    </label>
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round" class="accordion-chevron">
-                                                        <polyline points="6 9 12 15 18 9"></polyline>
-                                                    </svg>
-                                                </div>
-                                            </div>
-                                            <div class="settings-accordion-content" style="display:block;">
-                                                <div id="silenceSubfields" class="engine-subfields-wrapper">
-                                                    <div class="form-row" style="margin-top: var(--space-2);">
-                                                        <div class="form-group">
-                                                            <label>Noise Floor Threshold</label>
-                                                            <select id="silenceThresholdDb" class="form-control">
-                                                                <option value="-35">-35 dB (Aggressive, detects faint
-                                                                    pause)</option>
-                                                                <option value="-30" selected>-30 dB (Standard Speech
-                                                                    Pauses)</option>
-                                                                <option value="-25">-25 dB (Conservative, quiet rooms)
-                                                                </option>
-                                                            </select>
-                                                        </div>
-                                                        <div class="form-group">
-                                                            <label>Min Pause Duration (sec)</label>
-                                                            <input type="number" id="minSilenceDuration" min="0.2"
-                                                                max="3.0" step="0.1" value="0.5" class="form-control">
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1168,7 +770,7 @@
                                             </div>
                                             <div class="settings-accordion-content" style="display:block;">
                                                 <div class="option-grid vertical" style="margin-top: var(--space-2);">
-                                                    <label class="option-card active">
+                                                    <label class="option-card active" id="namingCardContent">
                                                         <input type="radio" name="naming" value="content" checked>
                                                         <div class="option-label">
                                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -1181,10 +783,10 @@
                                                             </svg>
                                                             AI Content-based Title
                                                         </div>
-                                                        <div class="option-sub">e.g. Five_Tips_For_Productivity_01.mp4
+                                                        <div class="option-sub">e.g. Five_Tips_For_Productivity.mp4
                                                         </div>
                                                     </label>
-                                                    <label class="option-card">
+                                                    <label class="option-card" id="namingCardSequential">
                                                         <input type="radio" name="naming" value="sequential">
                                                         <div class="option-label">
                                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -1201,7 +803,8 @@
                                                         <div class="option-sub">e.g. Clip_001.mp4</div>
                                                     </label>
                                                 </div>
-                                                <div class="form-row" style="margin-top: 10px;">
+                                                <div class="form-row" id="namingSequentialFields"
+                                                    style="margin-top: 10px; transition: opacity 0.2s ease, filter 0.2s ease;">
                                                     <div class="form-group">
                                                         <label>File Prefix</label>
                                                         <input type="text" id="clipNamingPrefix" value="Clip_"
@@ -1307,90 +910,6 @@
                                                             <span class="switch-status-pill active"
                                                                 id="emotionDetectionStatus">ON</span>
                                                         </label>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- SECTION 9: AI VIRAL SCORING & CLIP RANKING -->
-                                        <div class="settings-group-card settings-accordion-item open" id="sec-viral">
-                                            <div class="settings-accordion-header" tabindex="0" role="button"
-                                                aria-expanded="true">
-                                                <div class="settings-title-left">
-                                                    <span class="settings-sec-num">9</span>
-                                                    <div class="settings-icon-bubble" data-feature="viral_scoring"
-                                                        role="button" tabindex="0"
-                                                        title="Click for feature guide &amp; details">
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                            stroke="currentColor" stroke-width="2"
-                                                            stroke-linecap="round" stroke-linejoin="round">
-                                                            <polygon
-                                                                points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                                                        </svg>
-                                                    </div>
-                                                    <div>
-                                                        <h4 class="settings-group-title">AI Viral Scoring &amp; Clip
-                                                            Ranking</h4>
-                                                        <span class="settings-group-desc">5-pillar retention predictor
-                                                            with A+/A ranking badges</span>
-                                                    </div>
-                                                </div>
-                                                <div style="display:flex; align-items:center; gap:8px;">
-                                                    <label class="switch-control" onclick="event.stopPropagation();">
-                                                        <input type="checkbox" id="viralRankingToggle" checked>
-                                                        <span class="switch-track"><span
-                                                                class="switch-thumb"></span></span>
-                                                        <span class="switch-status-pill active"
-                                                            id="viralRankingStatus">ON</span>
-                                                    </label>
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round" class="accordion-chevron">
-                                                        <polyline points="6 9 12 15 18 9"></polyline>
-                                                    </svg>
-                                                </div>
-                                            </div>
-                                            <div class="settings-accordion-content" style="display:block;">
-                                                <div id="viralRankingSubfields" class="engine-subfields-wrapper">
-                                                    <div class="form-group" style="margin-top: var(--space-2);">
-                                                        <div
-                                                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-                                                            <label style="margin:0;">Min Viral Score Filter</label>
-                                                            <span class="slider-badge" id="viralScoreDisplay">50+</span>
-                                                        </div>
-                                                        <input type="range" id="minViralScoreRange" min="40" max="85"
-                                                            value="50" step="5" class="slider-input">
-                                                        <div
-                                                            style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-top:2px;">
-                                                            <span>Accept All (40)</span>
-                                                            <span>Strict Viral Only (85+)</span>
-                                                        </div>
-                                                    </div>
-                                                    <div
-                                                        style="margin-top:10px; display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
-                                                        <label class="checkbox-label">
-                                                            <input type="checkbox" id="hookDetectionToggle" checked>
-                                                            Prioritize 3-second opening hook strength
-                                                        </label>
-                                                        <div
-                                                            style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
-                                                            <div>
-                                                                <div
-                                                                    style="font-size:12px; font-weight:700; color:var(--text-primary);">
-                                                                    Viral Keyword &amp; Hashtag Generator</div>
-                                                                <div style="font-size:11px; color:var(--text-muted);">
-                                                                    Generates hashtags (#Shorts, #Viral) and SEO tags
-                                                                </div>
-                                                            </div>
-                                                            <label class="switch-control">
-                                                                <input type="checkbox" id="keywordExtractionToggle"
-                                                                    checked>
-                                                                <span class="switch-track"><span
-                                                                        class="switch-thumb"></span></span>
-                                                                <span class="switch-status-pill active"
-                                                                    id="keywordExtractionStatus">ON</span>
-                                                            </label>
-                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>

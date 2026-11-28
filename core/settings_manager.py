@@ -95,12 +95,6 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
         "exportFolder": str(config.FINAL_DIR),
         "tempFolder": str(config.OUTPUT_DIR / "temp")
     },
-    "privacy": {
-        "localProcessingOnly": True,
-        "telemetry": False,
-        "crashReports": False,
-        "offlineMode": True
-    },
     "keyboard": {
         "playPause": "Space",
         "split": "Ctrl+S",

@@ -18,8 +18,6 @@ from ai.face_detector import FaceDetector
 from ai.emotion_detector import EmotionDetector
 from ai.keyword_extractor import KeywordExtractor
 from ai.viral_score import ViralScoreCalculator
-from ai.clip_ranker import ClipRanker
-from ai.highlight_ranker import HighlightRanker
 from ai.transcript import TranscriptManager
 from ai.scene_detector import SceneDetector
 from utils.scene_merger import SceneMerger
@@ -146,20 +144,6 @@ class TestViralScore:
         assert len(res["tips"]) > 0
 
 
-class TestClipRanker:
-    def test_clip_ranking_order(self):
-        ranker = ClipRanker()
-        clips = [
-            {"id": "clip_low", "duration": 10.0, "text": "okay", "audio_energy": 30.0, "motion_score": 30.0},
-            {"id": "clip_high", "duration": 30.0, "text": "This secret will change your life forever!", "audio_energy": 90.0, "motion_score": 85.0},
-        ]
-        ranked = ranker.rank_clips(clips)
-        assert ranked[0]["id"] == "clip_high"
-        assert ranked[0]["rank"] == 1
-        assert ranked[0]["is_top_pick"] is True
-        assert ranked[1]["id"] == "clip_low"
-
-
 class TestTranscriptManager:
     def test_transcript_manager_slicing_and_search(self):
         segments = [
@@ -182,3 +166,43 @@ class TestTranscriptManager:
         # Test Filler Word Cleaning
         cleaned = tm.clean_filler_words()
         assert "Um" not in cleaned and "um" not in cleaned
+
+
+class TestGeminiClipper:
+    def test_uses_gemini_3_8_flash_interactions_api_and_404_fallback(self, monkeypatch):
+        from services.gemini_clipper import GeminiClipper
+
+        calls = []
+
+        class _FakeInteraction:
+            def __init__(self, text):
+                self.status = "completed"
+                self.output_text = text
+
+        class _FakeInteractions:
+            def create(self, **kwargs):
+                calls.append(kwargs)
+                if kwargs["model"] == "gemini-deprecated-404":
+                    raise RuntimeError("404 NOT_FOUND")
+                if "response_format" in kwargs:
+                    return _FakeInteraction(
+                        '{"total_clips": 1, "clips": [{"title": "AI Hook", "viral_score": 93, "start_time": 0.0, "end_time": 50.0, "duration_sec": 50.0}]}'
+                    )
+                return _FakeInteraction("OK")
+
+        class _FakeClient:
+            interactions = _FakeInteractions()
+
+        clipper = GeminiClipper(api_key="test-key")
+        monkeypatch.setattr(clipper, "_get_client", lambda api_key=None: _FakeClient())
+
+        ping = clipper.test_connection("test-key")
+        assert ping["success"] is True
+        assert ping["model"] == "gemini-3.8-flash"
+        assert calls[-1]["store"] is False
+
+        segs = [{"start": 0.0, "end": 55.0, "text": "Here is a full tutorial on building AI clips quickly."}]
+        res = clipper.analyze_and_clip(segs, model="gemini-deprecated-404")
+        assert res["model_used"] == "gemini-3.5-flash-lite"
+        assert res["total_clips"] == 1
+        assert res["clips"][0]["title"] == "AI Hook"

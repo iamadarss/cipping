@@ -618,20 +618,7 @@ def test_viral_enhancer_features_and_routes():
     assert "file_path" in logo_json
     assert logo_json["url"].startswith("/static/uploads/logos/")
 
-    # Test upload-broll
-    broll_data = {
-        "broll": (io.BytesIO(b"\x00\x00\x00 ftypisom" + b"\x00" * 100), "broll_clip.mp4")
-    }
-    res_broll = client.post(
-        "/api/caption-studio/upload-broll",
-        data=broll_data,
-        content_type="multipart/form-data"
-    )
-    assert res_broll.status_code == 200
-    broll_json = res_broll.get_json()
-    assert broll_json["success"] is True
-    assert "file_path" in broll_json
-    assert broll_json["url"].startswith("/static/uploads/brolls/")
+    # B-roll upload route was retired per B-roll removal spec
 
     # Test preview-outro-card
     res_outro = client.post(

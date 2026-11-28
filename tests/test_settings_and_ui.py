@@ -67,13 +67,10 @@ def test_settings_page_renders(client):
     assert 'data-tab="general"' in html
     assert 'data-tab="models"' in html
     assert 'data-tab="dependencies"' in html
-    assert 'data-tab="downloads"' in html
-    assert 'data-tab="storage"' in html
     assert 'data-tab="folders"' in html
     assert 'data-tab="performance"' in html
-    assert 'data-tab="privacy"' in html
     assert 'data-tab="diagnostics"' in html
-    assert 'data-tab="about"' in html
+    assert 'data-tab="api"' in html
 
 
 def test_all_workspace_routes_render_with_settings_in_sidebar(client):
@@ -153,14 +150,9 @@ def test_api_settings_dependencies(client):
 
 
 def test_api_settings_storage(client):
-    """Verify /api/settings/storage reports real disk stats."""
+    """Verify purged /api/settings/storage returns 404."""
     resp = client.get("/api/settings/storage")
-    assert resp.status_code == 200
-    data = resp.get_json()
-    assert data["success"] is True
-    assert "disk" in data
-    assert data["disk"]["total_gb"] > 0
-    assert "breakdown" in data
+    assert resp.status_code == 404
 
 
 def test_api_settings_performance(client):
