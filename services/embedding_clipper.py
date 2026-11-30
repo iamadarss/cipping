@@ -67,47 +67,6 @@ def _extract_title(clip_text: str, index: int = 1) -> str:
     return " ".join(words[:8]).strip() if words else f"Viral Highlight {index}"
 
 
-def _compute_offline_viral_score(
-    duration: float,
-    internal_coherence: float,
-    word_count: int,
-    has_strong_hook: bool,
-) -> int:
-    """
-    Calculate explainable virality score (0-100) based on:
-    - Duration sweet spot (optimal Shorts/Reels retention is 50-85s)
-    - Semantic topic coherence (internal vector alignment)
-    - Speech tempo & density (words per second)
-    - Opening hook sharpness
-    """
-    score = 65.0  # baseline
-
-    # 1. Duration optimality (sweet spot: 50s - 90s)
-    if 50.0 <= duration <= 90.0:
-        score += 15.0
-    elif 40.0 <= duration < 50.0 or 90.0 < duration <= 110.0:
-        score += 8.0
-    else:
-        score += 2.0
-
-    # 2. Topic coherence (internal similarity 0.0 - 1.0)
-    coherence_boost = min(max(internal_coherence * 15.0, 0.0), 15.0)
-    score += coherence_boost
-
-    # 3. Speech density (words per second: 2.0 to 3.5 wps is engaging)
-    wps = word_count / max(duration, 1.0)
-    if 2.2 <= wps <= 3.8:
-        score += 8.0
-    elif 1.5 <= wps < 2.2:
-        score += 4.0
-
-    # 4. Opening hook
-    if has_strong_hook:
-        score += 5.0
-
-    return min(max(int(round(score)), 55), 98)
-
-
 class EmbeddingClipper:
     """
     100% Offline Semantic Clipper.
@@ -118,31 +77,42 @@ class EmbeddingClipper:
         self.requested_model_id = model_id
 
     def _load_model(self, model_id: str):
-        """Load sentence-transformers model from local disk or fallback."""
+        """Load sentence-transformers model strictly from local disk (8 GB RAM safe: 1 model in RAM)."""
         global _MODEL_CACHE
         if model_id in _MODEL_CACHE:
+            model_manager.set_loaded_model(model_id)
             return _MODEL_CACHE[model_id]
 
+        dep = model_manager.get_dependency_status()
+        if not dep["ok"]:
+            raise RuntimeError(dep["error"])
+
+        ok, err = model_manager.verify_model_integrity(model_id)
+        if not ok:
+            raise RuntimeError(
+                f"Offline model '{model_id}' is not downloaded or incomplete ({err}). "
+                "Download it from Settings -> AI Models."
+            )
+
         from sentence_transformers import SentenceTransformer
+        import gc
+
+        # 8 GB RAM optimization: keep at most 1 embedding model loaded in memory
+        if _MODEL_CACHE:
+            _MODEL_CACHE.clear()
+            gc.collect()
 
         model_path = model_manager.get_model_path(model_id)
-        if model_path.exists() and model_manager.is_model_installed(model_id):
-            logger.info("Loading offline embedding model from disk: %s", model_path)
-            model = SentenceTransformer(str(model_path))
-        else:
-            # Check local cache first without blocking on network download
-            meta = EMBEDDING_CATALOG.get(model_id, {})
-            repo_id = meta.get("repo_id", model_id)
-            try:
-                model = SentenceTransformer(repo_id, local_files_only=True)
-            except Exception:
-                raise RuntimeError(
-                    f"Model '{model_id}' is not installed locally in models/embeddings. "
-                    "Download it from Settings -> Offline Clipping Models."
-                )
-
-        _MODEL_CACHE[model_id] = model
-        return model
+        model_manager.set_loading_state(model_id)
+        try:
+            logger.info("Loading offline embedding model from local disk: %s", model_path)
+            model = SentenceTransformer(str(model_path), local_files_only=True)
+            _MODEL_CACHE[model_id] = model
+            model_manager.set_loaded_model(model_id)
+            return model
+        except Exception as e:
+            model_manager.set_loading_state(None)
+            raise RuntimeError(f"Failed to load offline model '{model_id}' from {model_path}: {e}") from e
 
     def clip(
         self,
@@ -179,13 +149,33 @@ class EmbeddingClipper:
                 "model_used": "direct_single_clip",
             }
 
-        # Resolve model
-        active_id = model_id or self.requested_model_id or model_manager.get_active_model_id()
+        # Resolve and strictly verify selected model (no silent fallback)
+        selected_id = (model_id or self.requested_model_id or model_manager.get_active_model_id() or "").strip()
+        if not selected_id:
+            return {
+                "total_clips": 0,
+                "clips": [],
+                "selected_model": "",
+                "actual_model_loaded": None,
+                "segmentation_mode": "semantic_embeddings",
+                "fallback_used": False,
+                "error": "No offline embedding model is downloaded. Please download a model in Settings -> AI Models.",
+            }
+
         try:
-            model = self._load_model(active_id)
+            model = self._load_model(selected_id)
         except Exception as load_err:
-            logger.warning("Could not load embedding model %s (%s). Falling back to heuristic segmentation.", active_id, load_err)
-            return self._fallback_segmentation(segments, min_duration, max_duration, silence_gap_threshold)
+            logger.error("Offline embedding model load failed for %s: %s", selected_id, load_err)
+            return {
+                "total_clips": 0,
+                "clips": [],
+                "selected_model": selected_id,
+                "actual_model_loaded": None,
+                "model_path": str(model_manager.get_model_path(selected_id)),
+                "segmentation_mode": "semantic_embeddings",
+                "fallback_used": False,
+                "error": str(load_err),
+            }
 
         # 1. Group very small word-level segments into thought chunks (e.g. 6-12 words or 2-4s)
         chunks: List[Dict[str, Any]] = []
@@ -284,18 +274,10 @@ class EmbeddingClipper:
                 ]
                 avg_coherence = float(np.mean(sims_to_centroid)) if sims_to_centroid else 0.80
 
-                # Hook test: does first chunk have high engagement or strong statement
-                first_chunk_text = chunks[clip_chunks[0]]["text"]
-                has_hook = bool(re.search(r"^(how|why|what|the secret|never|always|3 ways|top|this is|agar|kya|kyun|yeh)", first_chunk_text, flags=re.IGNORECASE))
-
-                viral_score = _compute_offline_viral_score(
-                    c_dur, avg_coherence, len(c_full_text.split()), has_hook
-                )
                 title = _extract_title(c_full_text, len(clips) + 1)
 
                 clips.append({
                     "title": title,
-                    "viral_score": viral_score,
                     "start_time": c_start_time,
                     "end_time": c_end_time,
                     "duration_sec": c_dur,
@@ -312,9 +294,6 @@ class EmbeddingClipper:
                 clips[-1]["end_time"] = tail_end
                 clips[-1]["duration_sec"] = round(clips[-1]["end_time"] - clips[-1]["start_time"], 2)
 
-        # Sort descending by viral score
-        clips.sort(key=lambda x: x["viral_score"], reverse=True)
-
         # If target_clips requested, slice top N
         if target_clips and target_clips > 0 and len(clips) > target_clips:
             clips = clips[:target_clips]
@@ -322,7 +301,12 @@ class EmbeddingClipper:
         return {
             "total_clips": len(clips),
             "clips": clips,
-            "model_used": active_id,
+            "model_used": selected_id,
+            "selected_model": selected_id,
+            "actual_model_loaded": selected_id,
+            "model_path": str(model_manager.get_model_path(selected_id)),
+            "segmentation_mode": "semantic_embeddings",
+            "fallback_used": False,
         }
 
     def _fallback_segmentation(
@@ -349,7 +333,6 @@ class EmbeddingClipper:
                 full_txt = " ".join(x["text"] for x in cur_segs).strip()
                 clips.append({
                     "title": _extract_title(full_txt, len(clips) + 1),
-                    "viral_score": 80 if len(clips) == 0 else 75,
                     "start_time": round(c_start, 2),
                     "end_time": round(c_end, 2),
                     "duration_sec": round(c_end - c_start, 2),

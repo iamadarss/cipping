@@ -138,6 +138,9 @@ def test_run_pipeline_job_completes_with_srt_no_nameerror(tmp_path, monkeypatch)
 
     monkeypatch.setattr(GeminiClipper, "analyze_and_clip", _fake_analyze)
     monkeypatch.setattr(config, "MIN_DURATION", 5.0, raising=False)
+    clips_tmp = tmp_path / "clips"
+    clips_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(config, "CLIPS_DIR", clips_tmp)
 
     try:
         for vr_setting in ({}, {"viral_ranking_enabled": True}, {"viral_ranking_enabled": False}):
@@ -165,3 +168,118 @@ def test_run_pipeline_job_completes_with_srt_no_nameerror(tmp_path, monkeypatch)
     finally:
         test_vid_path.unlink(missing_ok=True)
         test_srt_path.unlink(missing_ok=True)
+
+
+def test_output_formats_schemas_and_token_estimates(monkeypatch):
+    from services.gemini_clipper import get_output_schema, estimate_clipping_tokens, parse_clip_json
+
+    # 1-3: Schemas for minimal, standard, detailed
+    s_min = get_output_schema("minimal")["properties"]["clips"]["items"]["properties"]
+    assert set(s_min.keys()) == {"start_time", "end_time"}
+    s_std = get_output_schema("standard")["properties"]["clips"]["items"]["properties"]
+    assert set(s_std.keys()) == {"title", "start_time", "end_time", "duration"}
+    s_det = get_output_schema("detailed")["properties"]["clips"]["items"]["properties"]
+    assert set(s_det.keys()) == {"title", "start_time", "end_time", "duration", "description"}
+
+    # 4-5: Token estimate ordering (minimal < standard < detailed)
+    e_min = estimate_clipping_tokens(2000, "minimal", 5)
+    e_std = estimate_clipping_tokens(2000, "standard", 5)
+    e_det = estimate_clipping_tokens(2000, "detailed", 5)
+    assert e_min["estimated_output_tokens"] < e_std["estimated_output_tokens"] < e_det["estimated_output_tokens"]
+    assert e_min["estimated_total_tokens"] == e_min["estimated_input_tokens"] + e_min["estimated_output_tokens"]
+
+    # 6-8: Extra data / multiple JSON objects / markdown fences / empty / invalid
+    extra_text_resp = '```json\n{"clips": [{"start_time": 1.0, "end_time": 20.0}]}\n```\nHere is some extra commentary\n{"extra": 123}'
+    parsed = parse_clip_json(extra_text_resp)
+    assert len(parsed["clips"]) == 1
+    assert parsed["clips"][0]["start_time"] == 1.0
+
+    # 9: Viral score removed from GeminiClipper output
+    c = GeminiClipper(api_key="k", provider="gemini")
+    monkeypatch.setattr(
+        c,
+        "_generate_provider_text",
+        lambda *a, **kw: ('{"clips": [{"title": "T1", "start_time": 0, "end_time": 30, "duration": 30, "viral_score": 99}]}', "gemini-3.5-flash-lite", {"actual_input_tokens": 10, "actual_output_tokens": 20, "actual_total_tokens": 30}),
+    )
+    res = c.analyze_and_clip([{"start": 0.0, "end": 30.0, "text": "hello"}], output_format="standard")
+    assert res["total_clips"] == 1
+    assert "viral_score" not in res["clips"][0]
+    assert res["token_usage"]["actual"]["actual_total_tokens"] == 30
+
+
+def test_local_icons_srt_drop_and_mutual_exclusion():
+    from pathlib import Path
+    app = create_app()
+    client = app.test_client()
+
+    # Local lucide.min.js bundled and zero unpkg.com/lucide in templates
+    assert (Path(config.ROOT_DIR) / "static" / "js" / "lucide.min.js").is_file()
+    for html_path in (Path(config.ROOT_DIR) / "templates").glob("*.html"):
+        txt = html_path.read_text(encoding="utf-8")
+        assert "unpkg.com/lucide" not in txt, f"External Lucide CDN still in {html_path.name}"
+
+    # Dashboard has AI Output Format, Naming Mode, and fixed "Drop SRT File"
+    dash = client.get("/dashboard").get_data(as_text=True)
+    assert 'id="cfgAiOutputFormat"' in dash
+    assert 'id="clipNamingMode"' in dash
+    assert "Drop SRT File" in dash
+
+    # Invalid subtitle upload rejected clearly
+    import io
+    bad = client.post("/upload/subtitle", data={"subtitle": (io.BytesIO(b"bad"), "bad.exe")}, content_type="multipart/form-data")
+    assert bad.status_code == 400
+    assert bad.get_json()["success"] is False
+
+    # Step 2 Config / AI Clip Configuration & Engine Settings removed
+    assert "AI Clip Configuration" not in dash
+    assert "Step 02 Config" not in dash
+
+
+def test_offline_models_lifecycle_and_strict_verification(tmp_path, monkeypatch):
+    from services.model_manager import ModelManager, model_manager
+    from services.embedding_clipper import EmbeddingClipper, _MODEL_CACHE
+
+    mm = ModelManager(storage_dir=tmp_path)
+    dep = mm.get_dependency_status()
+    assert dep["ok"] is True, f"sentence_transformers missing: {dep}"
+
+    # All models in fresh dir must report not_downloaded (never pretend ready)
+    models = mm.list_models()
+    assert all(m["status"] == "not_downloaded" and m["installed"] is False for m in models)
+    assert mm.get_active_model_id() == ""
+
+    # Partial file must fail integrity check
+    partial = tmp_path / "all-MiniLM-L6-v2"
+    partial.mkdir()
+    (partial / "config.json").write_text("{}", encoding="utf-8")
+    (partial / "model.safetensors").write_bytes(b"tiny")
+    ok, err = mm.verify_model_integrity("all-MiniLM-L6-v2")
+    assert ok is False and "incomplete" in err.lower()
+
+    # Selecting non-downloaded model must fail explicitly (no silent heuristic fallback)
+    orig_dir = model_manager.storage_dir
+    _MODEL_CACHE.clear()
+    monkeypatch.setattr(model_manager, "storage_dir", tmp_path)
+    clipper = EmbeddingClipper(model_id="all-MiniLM-L6-v2")
+    long_segs = [{"start": float(i * 10), "end": float((i + 1) * 10), "text": f"Sentence {i}."} for i in range(15)]
+    res = clipper.clip(long_segs, model_id="all-MiniLM-L6-v2", max_duration=60.0)
+    assert res["total_clips"] == 0
+    assert "error" in res and res["fallback_used"] is False
+
+    # Restore real storage_dir and verify real offline semantic segmentation if all-MiniLM-L6-v2 is installed
+    monkeypatch.setattr(model_manager, "storage_dir", orig_dir)
+    if model_manager.is_model_installed("all-MiniLM-L6-v2"):
+        real_res = clipper.clip(long_segs, model_id="all-MiniLM-L6-v2", max_duration=60.0)
+        assert real_res["total_clips"] >= 1
+        assert real_res["selected_model"] == "all-MiniLM-L6-v2"
+        assert real_res["actual_model_loaded"] == "all-MiniLM-L6-v2"
+        assert real_res["segmentation_mode"] == "semantic_embeddings"
+        assert real_res["fallback_used"] is False
+
+    # Embeddings API endpoints report dependency_ok and lifecycle status
+    app = create_app()
+    client = app.test_client()
+    emb_res = client.get("/api/models/embeddings").get_json()
+    assert emb_res["success"] is True
+    assert emb_res["dependency_ok"] is True
+    assert "loaded_model_id" in emb_res

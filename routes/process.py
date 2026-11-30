@@ -186,13 +186,21 @@ def run_pipeline_job(job, app=None):
         quality = settings.get("quality", config.DEFAULT_QUALITY)
         caption_enabled = settings.get("caption_enabled", config.CAPTION_ENABLED)
 
-        # AI Engine & Feature Toggles
-        whisper_enabled = settings.get("whisper_enabled", True)
+        # Whisper AI & Custom Subtitle Mutual Exclusion (Backend Enforcement)
+        whisper_enabled = bool(settings.get("whisper_enabled", True))
         whisper_model = settings.get("whisper_model") or getattr(config, "WHISPER_MODEL", "base")
-        use_uploaded_subtitles = settings.get("use_uploaded_subtitles", False)
-        uploaded_sub_filename = None
+        use_uploaded_subtitles = bool(settings.get("use_uploaded_subtitles", False))
+        uploaded_sub_filename = (settings.get("uploaded_subtitle_file") or settings.get("uploaded_transcript_file")) if use_uploaded_subtitles else None
         if use_uploaded_subtitles:
-            uploaded_sub_filename = settings.get("uploaded_subtitle_file") or settings.get("uploaded_transcript_file")
+            whisper_enabled = False
+        elif whisper_enabled:
+            use_uploaded_subtitles = False
+            uploaded_sub_filename = None
+
+        ai_output_format = str(settings.get("ai_output_format") or "standard").lower().strip()
+        naming_mode = str(settings.get("naming_mode") or "offline").lower().strip()
+        if naming_mode not in ("offline", "online"):
+            naming_mode = "offline"
 
         min_clip_dur = float(settings.get("min_clip_duration") or getattr(config, "MIN_CLIP_DURATION", 60.0))
         max_clip_dur = float(settings.get("max_clip_duration") or getattr(config, "MAX_CLIP_DURATION", 120.0))
@@ -556,6 +564,7 @@ def run_pipeline_job(job, app=None):
                         max_duration=max_dur,
                         target_clip_count=target_count,
                         language_hint=language,
+                        output_format=ai_output_format,
                     )
                     if res.get("error"):
                         raise RuntimeError(f"Online Clipping failed ({LLM_PROVIDERS[provider]['name']}): {res['error']}")
@@ -564,18 +573,42 @@ def run_pipeline_job(job, app=None):
                             f"Online Clipping failed ({LLM_PROVIDERS[provider]['name']}): AI provider returned 0 valid clips."
                         )
                     clipper_result = res
-                    job.add_log(f"Online AI identified {len(res['clips'])} clips using {res.get('model_used', provider)}.")
+                    job.add_log(f"Online AI identified {len(res['clips'])} clips using {res.get('model_used', provider)} (Format: {ai_output_format}).")
+                    tok = res.get("token_usage") or {}
+                    est_t = tok.get("estimated") or {}
+                    act_t = tok.get("actual") or {}
+                    if est_t:
+                        job.add_log(
+                            f"  • Estimated Tokens — Input: {est_t.get('estimated_input_tokens', 0)}, "
+                            f"Output: {est_t.get('estimated_output_tokens', 0)}, Total: {est_t.get('estimated_total_tokens', 0)}"
+                        )
+                    if act_t:
+                        job.add_log(
+                            f"  • Actual API Tokens — Input: {act_t.get('actual_input_tokens', 0)}, "
+                            f"Output: {act_t.get('actual_output_tokens', 0)}, Total: {act_t.get('actual_total_tokens', 0)}"
+                        )
+                    for idx, c in enumerate(res["clips"], start=1):
+                        lbl = c.get("title") or f"Clip {idx}"
+                        job.add_log(f"  • AI Clip {idx}: \"{lbl}\" ({c.get('start_time')}s → {c.get('end_time')}s, {c.get('duration_sec')}s)")
                 else:
-                    job.add_log("Selected Clipping Mode: Offline (Local Embedding Model)")
                     from services.embedding_clipper import EmbeddingClipper
-                    emb_clipper = EmbeddingClipper()
+                    selected_emb = (settings.get("embedding_model_id") or "").strip() or None
+                    job.add_log(f"Selected Clipping Mode: Offline (Semantic Topic Segmentation, model={selected_emb or 'active-default'})")
+                    emb_clipper = EmbeddingClipper(model_id=selected_emb)
                     clipper_result = emb_clipper.clip(
                         parsed_transcript,
+                        model_id=selected_emb,
                         min_duration=min_dur,
                         max_duration=max_dur,
                         target_clips=target_count,
                     )
-                    job.add_log(f"Offline Embedding Clipper produced {len(clipper_result.get('clips', []))} semantic clips.")
+                    if clipper_result.get("error"):
+                        raise RuntimeError(f"Offline Semantic Clipping failed: {clipper_result['error']}")
+                    job.add_log(
+                        f"Offline Embedding Clipper loaded '{clipper_result.get('actual_model_loaded')}' "
+                        f"from {clipper_result.get('model_path', 'local cache')} "
+                        f"and produced {len(clipper_result.get('clips', []))} semantic clips."
+                    )
 
                 if clipper_result and clipper_result.get("clips"):
                     expected_segments = [
@@ -584,9 +617,7 @@ def run_pipeline_job(job, app=None):
                             "end": float(c["end_time"]),
                             "title": str(c.get("title") or f"Clip {idx}"),
                             "hook_title": str(c.get("title") or f"Clip {idx}"),
-                            "viral_score": int(c.get("viral_score", 85)),
-                            "virality_score": int(c.get("viral_score", 85)),
-                            "score": int(c.get("viral_score", 85)),
+                            "description": str(c.get("description") or ""),
                             "duration_sec": float(c.get("duration_sec", c["end_time"] - c["start_time"])),
                         }
                         for idx, c in enumerate(clipper_result["clips"], start=1)
@@ -595,11 +626,11 @@ def run_pipeline_job(job, app=None):
                         {
                             "start": s["start"],
                             "end": s["end"],
-                            "title": s["title"],
-                            "viral_score": s["viral_score"],
+                            "title": s["title"] if (naming_mode == "online" or clipping_engine == "offline") else None,
                         }
                         for s in expected_segments
                     ]
+                    job.token_usage = clipper_result.get("token_usage")
         elif clipping_engine == "online":
             raise RuntimeError("Online Clipping failed: No speech transcript available to send to the AI provider.")
 
@@ -924,6 +955,8 @@ def run_pipeline_job(job, app=None):
             "whisper_enabled": whisper_enabled,
             "whisper_model": whisper_model,
             "uploaded_subtitle_file": uploaded_sub_filename,
+            "ai_output_format": ai_output_format,
+            "token_usage": getattr(job, "token_usage", None),
             "clip_count_conflict": getattr(job, "clip_count_conflict", None),
             "source_video": job.filename,
             "caption_style": _style_to_dict(job.caption_style) if job.caption_style else None,

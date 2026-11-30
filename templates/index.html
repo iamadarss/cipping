@@ -325,33 +325,6 @@
                         <div class="wiz-panel" data-panel="2">
                             <div class="step2-full-settings">
 
-                                <!-- Studio Settings Header -->
-                                <div class="settings-workspace-header">
-                                    <div>
-                                        <h2 class="settings-workspace-title">
-                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                                                stroke="var(--primary)" stroke-width="2" stroke-linecap="round"
-                                                stroke-linejoin="round">
-                                                <line x1="4" y1="21" x2="4" y2="14"></line>
-                                                <line x1="4" y1="10" x2="4" y2="3"></line>
-                                                <line x1="12" y1="21" x2="12" y2="12"></line>
-                                                <line x1="12" y1="8" x2="12" y2="3"></line>
-                                                <line x1="20" y1="21" x2="20" y2="16"></line>
-                                                <line x1="20" y1="12" x2="20" y2="3"></line>
-                                                <line x1="1" y1="14" x2="7" y2="14"></line>
-                                                <line x1="9" y1="8" x2="15" y2="8"></line>
-                                                <line x1="17" y1="16" x2="23" y2="16"></line>
-                                            </svg>
-                                            AI Clip Configuration &amp; Engine Settings
-                                        </h2>
-                                        <p class="settings-workspace-sub">Customize and toggle AI clipping mode,
-                                            Whisper speech engine, uploaded subtitles, face tracking, and captions.</p>
-                                    </div>
-                                    <div class="settings-header-actions">
-                                        <span class="step-badge-pill">Step 02 Config</span>
-                                    </div>
-                                </div>
-
                                 <!-- Preset Quick Selection Bar -->
                                 <div class="preset-pills-bar">
                                     <span
@@ -377,28 +350,45 @@
                                     </button>
                                 </div>
 
-                                <!-- Simple AI Clipping Mode Selector (Default: Offline | Online) -->
-                                <div class="card clipping-engine-mode-card"
-                                    style="margin-bottom: var(--space-4); padding: 14px 16px; border: 1px solid var(--border-strong); background: var(--surface-1); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-                                    <div>
-                                        <h3
-                                            style="font-size: 14px; font-weight: 800; color: var(--text-primary); margin:0; display:flex; align-items:center; gap:8px;">
-                                            <svg data-lucide="cpu" width="16" height="16"
-                                                style="color:var(--primary);"></svg>
-                                            <span>Mode</span>
-                                        </h3>
-                                        <p style="font-size: 11.5px; color: var(--text-muted); margin: 2px 0 0 0;">
-                                            Offline uses your local embedding model; Online uses your configured API
-                                            provider.
-                                        </p>
+                                <!-- Compact 2-Column Row: Mode & AI Output Format -->
+                                <div class="settings-studio-grid" style="margin-bottom: var(--space-3);">
+                                    <div class="settings-group-card" style="padding: 12px 14px;">
+                                        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                                            <div>
+                                                <div style="font-size: 13px; font-weight: 800; color: var(--text-primary); display:flex; align-items:center; gap:6px;">
+                                                    <svg data-lucide="cpu" width="15" height="15" style="color:var(--primary);"></svg>
+                                                    <span>Mode</span>
+                                                </div>
+                                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                                                    Offline (local) or Online (API)
+                                                </div>
+                                            </div>
+                                            <select id="cfgClippingEngineSelect" class="form-control" style="max-width: 210px; font-weight: 700;">
+                                                <option value="offline" selected>Offline (Local Model)</option>
+                                                <option value="online">Online (Configured API)</option>
+                                            </select>
+                                            <input type="hidden" id="cfgClippingEngine" value="offline">
+                                        </div>
                                     </div>
-                                    <div style="display:flex; align-items:center; gap:8px;">
-                                        <select id="cfgClippingEngineSelect" class="form-control"
-                                            style="min-width: 220px; font-weight: 700;">
-                                            <option value="offline" selected>Offline (Local Model)</option>
-                                            <option value="online">Online (Configured API Provider)</option>
-                                        </select>
-                                        <input type="hidden" id="cfgClippingEngine" value="offline">
+
+                                    <div class="settings-group-card" id="aiOutputFormatCard" style="padding: 12px 14px;">
+                                        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                                            <div>
+                                                <div style="font-size: 13px; font-weight: 800; color: var(--text-primary); display:flex; align-items:center; gap:6px;">
+                                                    <svg data-lucide="braces" width="15" height="15" style="color:var(--primary);"></svg>
+                                                    <span>AI Output Format</span>
+                                                </div>
+                                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                                                    Est: <strong id="estInputTokens">~0</strong> in · <strong id="estOutputTokens">~0</strong> out · <strong id="estTotalTokens">~0</strong> total
+                                                    <span id="actualTokenUsageWrap" hidden> · Actual: <strong id="actualTotalTokens">0</strong> (<span id="actualInOutTokens">0/0</span>)</span>
+                                                </div>
+                                            </div>
+                                            <select id="cfgAiOutputFormat" class="form-control" style="max-width: 220px; font-weight: 700;">
+                                                <option value="minimal">Minimal (Start, End)</option>
+                                                <option value="standard" selected>Standard (Title, Start, End, Dur)</option>
+                                                <option value="detailed">Detailed (+ Description)</option>
+                                            </select>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -705,16 +695,15 @@
                                                             <svg data-lucide="file-up" width="16" height="16"
                                                                 style="color:var(--primary);"></svg>
                                                             <span style="font-size:12px; font-weight:600;"
-                                                                id="settingsSubStatusText">Drop .SRT, .VTT, .JSON here
-                                                                or click to browse</span>
+                                                                id="settingsSubStatusText">Drop SRT File</span>
                                                         </div>
                                                         <input type="file" id="settingsSubFileInput"
                                                             accept=".srt,.vtt,.json,.txt" hidden>
                                                     </div>
                                                     <div id="settingsLoadedSubCard" class="subtitle-loaded-card" hidden
-                                                        style="margin-top:10px;">
-                                                        <div style="min-width:0;">
-                                                            <div style="font-weight:700; font-size:12px;"
+                                                        style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                                                        <div style="min-width:0; flex:1;">
+                                                            <div style="font-weight:700; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"
                                                                 id="settingsSubFilename">-</div>
                                                             <div class="sub-meta" style="margin-top:2px;">
                                                                 <span class="subtitle-chip" id="settingsSubSegs">0
@@ -724,23 +713,18 @@
                                                         </div>
                                                         <button type="button" class="btn btn-secondary btn-sm danger"
                                                             id="settingsSubRemoveBtn"
-                                                            style="padding:3px 8px; font-size:11px;">Remove</button>
+                                                            style="padding:3px 8px; font-size:11px; flex-shrink:0;">Remove</button>
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
 
-                                    </div>
-
-                                    <!-- RIGHT COLUMN: NAMING, AI ENGINES, VIRAL, AUDIO & CAPTIONS (CARDS 7 - 12) -->
-                                    <div class="settings-studio-col">
-
-                                        <!-- SECTION 7: CLIP NAMING & PREFIX (MOVED TO RIGHT COL) -->
+                                        <!-- SECTION 7: CLIP NAMING & PREFIX -->
                                         <div class="settings-group-card settings-accordion-item open" id="sec-naming">
                                             <div class="settings-accordion-header" tabindex="0" role="button"
                                                 aria-expanded="true">
                                                 <div class="settings-title-left">
-                                                    <span class="settings-sec-num">7</span>
+                                                    <span class="settings-sec-num">4</span>
                                                     <div class="settings-icon-bubble" data-feature="clip_naming"
                                                         role="button" tabindex="0"
                                                         title="Click for feature guide &amp; details">
@@ -769,9 +753,16 @@
                                                 </svg>
                                             </div>
                                             <div class="settings-accordion-content" style="display:block;">
+                                                <div class="form-group" style="margin-top: var(--space-2); margin-bottom: 10px;">
+                                                    <label for="clipNamingMode">Naming Mode</label>
+                                                    <select id="clipNamingMode" class="form-control">
+                                                        <option value="offline" selected>Offline Mode (Default)</option>
+                                                        <option value="online">Online Mode (AI Naming)</option>
+                                                    </select>
+                                                </div>
                                                 <div class="option-grid vertical" style="margin-top: var(--space-2);">
-                                                    <label class="option-card active" id="namingCardContent">
-                                                        <input type="radio" name="naming" value="content" checked>
+                                                    <label class="option-card" id="namingCardContent">
+                                                        <input type="radio" name="naming" value="content">
                                                         <div class="option-label">
                                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                                                                 stroke="currentColor" stroke-width="2"
@@ -781,13 +772,13 @@
                                                                 <line x1="9" y1="20" x2="15" y2="20"></line>
                                                                 <line x1="12" y1="4" x2="12" y2="20"></line>
                                                             </svg>
-                                                            AI Content-based Title
+                                                            AI Content-Based Naming
                                                         </div>
                                                         <div class="option-sub">e.g. Five_Tips_For_Productivity.mp4
                                                         </div>
                                                     </label>
-                                                    <label class="option-card" id="namingCardSequential">
-                                                        <input type="radio" name="naming" value="sequential">
+                                                    <label class="option-card active" id="namingCardSequential">
+                                                        <input type="radio" name="naming" value="sequential" checked>
                                                         <div class="option-label">
                                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                                                                 stroke="currentColor" stroke-width="2"
@@ -798,7 +789,7 @@
                                                                 <line x1="10" y1="3" x2="8" y2="21"></line>
                                                                 <line x1="16" y1="3" x2="14" y2="21"></line>
                                                             </svg>
-                                                            Sequential Numbering
+                                                            Sequential Naming
                                                         </div>
                                                         <div class="option-sub">e.g. Clip_001.mp4</div>
                                                     </label>
@@ -821,6 +812,11 @@
                                                 </div>
                                             </div>
                                         </div>
+
+                                    </div>
+
+                                    <!-- RIGHT COLUMN: AI ENGINES, AUDIO & CAPTIONS -->
+                                    <div class="settings-studio-col">
 
                                         <!-- SECTION 8: MULTI-MODAL AI INTELLIGENCE SUITE -->
                                         <div class="settings-group-card settings-accordion-item open" id="sec-ai-suite">
@@ -1824,7 +1820,7 @@
         window.UpClipFileParam = contextEl ? (contextEl.getAttribute('data-file-param') || null) : null;
     </script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="/static/js/lucide.min.js"></script>
     <script>lucide.createIcons();</script>
 </body>
 

@@ -87,83 +87,148 @@ class ModelManager:
         self.storage_dir = Path(storage_dir or EMBEDDINGS_DIR)
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self._download_jobs: Dict[str, Dict[str, Any]] = {}
+        self._cancel_events: Dict[str, threading.Event] = {}
+        self._loading_model_id: Optional[str] = None
+        self._loaded_model_id: Optional[str] = None
         self._lock = threading.Lock()
+
+    def get_dependency_status(self) -> Dict[str, Any]:
+        """Verify sentence_transformers availability in the active project interpreter."""
+        try:
+            import sentence_transformers  # noqa: F401
+            return {"ok": True, "version": getattr(sentence_transformers, "__version__", "installed"), "error": None}
+        except Exception as e:
+            return {
+                "ok": False,
+                "version": None,
+                "error": f"Missing dependency 'sentence-transformers' in project Python environment ({e}).",
+            }
 
     def get_model_path(self, model_id: str) -> Path:
         """Return local directory path for a model."""
         return self.storage_dir / model_id
 
-    def is_model_installed(self, model_id: str) -> bool:
-        """Check if model files exist on disk."""
+    def verify_model_integrity(self, model_id: str) -> tuple[bool, Optional[str]]:
+        """Check that config and non-empty weight files exist on disk without incomplete weights."""
         target_dir = self.get_model_path(model_id)
         if not target_dir.exists() or not target_dir.is_dir():
-            return False
+            return False, "Model directory does not exist."
+        if not (target_dir / "config.json").exists():
+            return False, "Missing config.json."
+        weight_candidates = [target_dir / wf for wf in ("model.safetensors", "pytorch_model.bin") if (target_dir / wf).exists()]
+        if not weight_candidates:
+            return False, "Missing model weight file (model.safetensors or pytorch_model.bin)."
+        if all(w.stat().st_size < 1024 * 1024 for w in weight_candidates):
+            return False, "Model weight file is incomplete or corrupt."
+        return True, None
 
-        # Model is considered installed only when both config and actual weights exist
-        has_config = (target_dir / "config.json").exists()
-        has_weight = any((target_dir / wf).exists() for wf in ("model.safetensors", "pytorch_model.bin"))
-        return has_config and has_weight
+    def is_model_installed(self, model_id: str) -> bool:
+        """Check if complete, verified model files exist on disk."""
+        ok, _ = self.verify_model_integrity(model_id)
+        return ok
 
-    def get_active_model_id(self) -> str:
-        """Get currently selected active embedding model ID."""
+    def get_selected_model_id(self) -> str:
+        """Get currently selected (saved) embedding model ID if installed on disk."""
         saved = settings_manager.get("models.activeEmbeddingModel")
         if saved and saved in EMBEDDING_CATALOG and self.is_model_installed(saved):
             return saved
 
-        # If saved model not installed, check if any installed model exists
         for m_id in EMBEDDING_CATALOG.keys():
             if self.is_model_installed(m_id):
                 return m_id
 
-        # Default fallback recommendation
-        return "paraphrase-multilingual-MiniLM-L12-v2"
+        return ""
+
+    def get_active_model_id(self) -> str:
+        """Get backend-loaded model ID if loaded, otherwise selected installed model ID."""
+        loaded = self.get_loaded_model_id()
+        if loaded and self.is_model_installed(loaded):
+            return loaded
+        return self.get_selected_model_id()
+
+    def set_loading_state(self, model_id: Optional[str]) -> None:
+        with self._lock:
+            self._loading_model_id = model_id
+
+    def set_loaded_model(self, model_id: Optional[str]) -> None:
+        with self._lock:
+            self._loading_model_id = None
+            self._loaded_model_id = model_id
+
+    def get_loaded_model_id(self) -> Optional[str]:
+        with self._lock:
+            return self._loaded_model_id
 
     def set_active_model(self, model_id: str) -> Dict[str, Any]:
-        """Set the active model for offline clipping."""
+        """Select, verify, load, and test the active model for offline clipping."""
         if model_id not in EMBEDDING_CATALOG:
             return {"success": False, "message": f"Unsupported model ID: {model_id}"}
 
-        if not self.is_model_installed(model_id):
+        dep = self.get_dependency_status()
+        if not dep["ok"]:
+            return {"success": False, "message": f"Dependency Missing: {dep['error']}"}
+
+        ok, err = self.verify_model_integrity(model_id)
+        if not ok:
             return {
                 "success": False,
-                "message": f"Model {model_id} is not downloaded yet. Please download it first.",
+                "message": f"Model Not Downloaded / Integrity Check Failed ({model_id}): {err}",
             }
 
+        load_res = self.load_model(model_id)
+        if not load_res.get("success"):
+            return load_res
+
         settings_manager.update_settings({"models": {"activeEmbeddingModel": model_id}})
-        logger.info("Active offline embedding model set to: %s", model_id)
+        logger.info("Active offline embedding model verified and loaded: %s", model_id)
         return {
             "success": True,
             "active_model_id": model_id,
-            "message": f"Active embedding model set to {model_id}",
+            "loaded_model_id": model_id,
+            "model_path": str(self.get_model_path(model_id)),
+            "message": f"Model Ready: '{model_id}' loaded and verified.",
         }
 
     def list_models(self) -> List[Dict[str, Any]]:
-        """Return all catalog models with disk status, active flag, and size."""
-        active_id = self.get_active_model_id()
+        """Return all catalog models with verified disk status, lifecycle state, selected/loaded flags, and size."""
+        selected_id = self.get_selected_model_id()
+        dep = self.get_dependency_status()
+        dep_ok = dep["ok"]
         result = []
 
         for m_id, meta in EMBEDDING_CATALOG.items():
-            installed = self.is_model_installed(m_id)
+            installed, integrity_err = self.verify_model_integrity(m_id)
             target_dir = self.get_model_path(m_id)
 
             with self._lock:
-                job = self._download_jobs.get(m_id)
+                job = dict(self._download_jobs[m_id]) if m_id in self._download_jobs else None
+                loading_id = self._loading_model_id
+                loaded_id = self._loaded_model_id
 
-            is_downloading = job is not None and job.get("status") == "downloading"
-
+            job_status = job.get("status") if job else None
             disk_size_str = meta["size_str"]
-            if installed:
-                status = "installed"
-                # Compute actual disk usage
+            is_loaded = (m_id == loaded_id and installed and dep_ok)
+            is_selected = (m_id == selected_id and installed)
+
+            if job_status in ("downloading", "installing"):
+                status = job_status
+            elif job_status == "error" and not installed:
+                status = "failed"
+            elif installed:
+                if loading_id == m_id:
+                    status = "loading"
+                elif not dep_ok:
+                    status = "not_ready"
+                else:
+                    status = "ready"
                 try:
-                    total_bytes = sum(f.stat().st_size for f in target_dir.rglob("*") if f.is_file())
-                    disk_size_str = f"{total_bytes / (1024 * 1024):.1f} MB"
+                    total_bytes = sum(f.stat().st_size for f in target_dir.rglob("*") if f.is_file() and ".incomplete" not in f.name)
+                    if total_bytes > 0:
+                        disk_size_str = f"{total_bytes / (1024 * 1024):.1f} MB"
                 except Exception:
                     pass
-            elif is_downloading:
-                status = "downloading"
             else:
-                status = "available"
+                status = "not_downloaded"
 
             result.append({
                 "id": m_id,
@@ -177,7 +242,11 @@ class ModelManager:
                 "speed": meta["speed"],
                 "recommended_for": meta["recommended_for"],
                 "status": status,
-                "is_active": (m_id == active_id and installed),
+                "installed": installed,
+                "is_selected": is_selected,
+                "is_loaded": is_loaded,
+                "is_active": is_loaded,
+                "integrity_error": None if installed else integrity_err,
                 "download_job": job,
             })
 
@@ -201,14 +270,16 @@ class ModelManager:
 
         with self._lock:
             existing = self._download_jobs.get(model_id)
-            if existing and existing.get("status") == "downloading":
+            if existing and existing.get("status") in ("downloading", "installing"):
                 return {"success": True, "message": "Download is already in progress.", "job": existing}
 
+            cancel_ev = threading.Event()
+            self._cancel_events[model_id] = cancel_ev
             meta = EMBEDDING_CATALOG[model_id]
             job = {
                 "model_id": model_id,
                 "status": "downloading",
-                "progress_pct": 5,
+                "progress_pct": 1,
                 "downloaded_bytes": 0,
                 "total_bytes": meta["size_bytes"],
                 "speed_mbps": 0.0,
@@ -217,11 +288,44 @@ class ModelManager:
             }
             self._download_jobs[model_id] = job
 
-        # Launch background worker
         t = threading.Thread(target=self._run_download, args=(model_id,), daemon=True)
         t.start()
 
         return {"success": True, "message": f"Download started for {model_id}", "job": job}
+
+    def cancel_download(self, model_id: str) -> Dict[str, Any]:
+        """Cancel an active model download."""
+        with self._lock:
+            ev = self._cancel_events.get(model_id)
+            if ev:
+                ev.set()
+            job = self._download_jobs.get(model_id)
+            if job and job.get("status") in ("downloading", "installing"):
+                job["status"] = "cancelled"
+                job["error"] = "Download cancelled by user."
+                return {"success": True, "message": f"Download cancelled for {model_id}"}
+        return {"success": False, "message": "No active download found for this model."}
+
+    def load_model(self, model_id: str) -> Dict[str, Any]:
+        """Verify integrity, check dependency, load model into RAM, and run an embedding sanity test."""
+        if model_id not in EMBEDDING_CATALOG:
+            return {"success": False, "message": f"Unknown model ID: {model_id}"}
+        try:
+            from services.embedding_clipper import EmbeddingClipper
+            clipper = EmbeddingClipper(model_id=model_id)
+            model = clipper._load_model(model_id)
+            vec = model.encode(["UpClip Studio embedding verification test."], convert_to_numpy=True)
+            if vec is None or len(vec) == 0:
+                raise RuntimeError("Embedding inference test returned empty vector.")
+            return {
+                "success": True,
+                "loaded_model_id": model_id,
+                "embedding_dim": int(vec.shape[-1]),
+                "model_path": str(self.get_model_path(model_id)),
+                "message": f"Model Ready: '{model_id}' loaded and verified (dim={vec.shape[-1]}).",
+            }
+        except Exception as e:
+            return {"success": False, "message": f"Model Loading Failed: {e}"}
 
     def _run_download(self, model_id: str):
         meta = EMBEDDING_CATALOG[model_id]
@@ -230,17 +334,19 @@ class ModelManager:
 
         start_time = time.time()
         stop_monitoring = threading.Event()
+        cancel_ev = self._cancel_events.get(model_id)
 
-        # Monitoring thread to update written file size periodically
         def _monitor():
             while not stop_monitoring.is_set():
-                time.sleep(1.0)
+                time.sleep(0.75)
+                if cancel_ev and cancel_ev.is_set():
+                    break
                 try:
                     cur_bytes = sum(f.stat().st_size for f in target_dir.rglob("*") if f.is_file())
                     elapsed = max(time.time() - start_time, 0.5)
                     speed = round((cur_bytes / (1024 * 1024)) / elapsed, 2)
-                    pct = min(int((cur_bytes / meta["size_bytes"]) * 95), 95)
-                    pct = max(pct, 5)
+                    pct = min(int((cur_bytes / max(1, meta["size_bytes"])) * 95), 95)
+                    pct = max(pct, 1)
 
                     with self._lock:
                         if model_id in self._download_jobs and self._download_jobs[model_id]["status"] == "downloading":
@@ -266,7 +372,18 @@ class ModelManager:
             stop_monitoring.set()
             mon_thread.join(timeout=2.0)
 
-            total_size = sum(f.stat().st_size for f in target_dir.rglob("*") if f.is_file())
+            if cancel_ev and cancel_ev.is_set():
+                return
+
+            with self._lock:
+                self._download_jobs[model_id]["status"] = "installing"
+                self._download_jobs[model_id]["progress_pct"] = 97
+
+            ok, err = self.verify_model_integrity(model_id)
+            if not ok:
+                raise RuntimeError(f"Downloaded files failed verification: {err}")
+
+            total_size = sum(f.stat().st_size for f in target_dir.rglob("*") if f.is_file() and ".incomplete" not in f.name)
             with self._lock:
                 self._download_jobs[model_id] = {
                     "model_id": model_id,
@@ -277,9 +394,8 @@ class ModelManager:
                     "speed_mbps": 0.0,
                     "error": None,
                 }
-            logger.info("Embedding model %s download complete! (%d bytes)", model_id, total_size)
+            logger.info("Embedding model %s download and verification complete! (%d bytes)", model_id, total_size)
 
-            # Auto-set as active if no active model currently configured
             saved = settings_manager.get("models.activeEmbeddingModel")
             if not saved:
                 self.set_active_model(model_id)

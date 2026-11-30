@@ -568,14 +568,18 @@ def delete_model():
 
 @settings_bp.route("/api/models/embeddings", methods=["GET"])
 def get_embedding_models():
-    """List all 4 curated Sentence-Transformer models with real disk status & size."""
+    """List all 4 curated Sentence-Transformer models with real disk status, integrity, and dependency state."""
     from services.model_manager import model_manager
     models = model_manager.list_models()
     active_id = model_manager.get_active_model_id()
+    dep = model_manager.get_dependency_status()
     return jsonify({
         "success": True,
         "models": models,
         "active_model_id": active_id,
+        "loaded_model_id": model_manager.get_loaded_model_id(),
+        "dependency_ok": dep["ok"],
+        "dependency_error": dep["error"],
         "storage_dir": str(model_manager.storage_dir)
     })
 
@@ -587,6 +591,26 @@ def download_embedding_model():
     data = request.get_json(silent=True) or {}
     model_id = (data.get("model_id") or data.get("model_name") or "").strip()
     res = model_manager.download_model(model_id)
+    return jsonify(res)
+
+
+@settings_bp.route("/api/models/embeddings/cancel", methods=["POST"])
+def cancel_embedding_download():
+    """Cancel an active embedding model download."""
+    from services.model_manager import model_manager
+    data = request.get_json(silent=True) or {}
+    model_id = (data.get("model_id") or data.get("model_name") or "").strip()
+    res = model_manager.cancel_download(model_id)
+    return jsonify(res)
+
+
+@settings_bp.route("/api/models/embeddings/load", methods=["POST"])
+def load_embedding_model():
+    """Verify and load an installed offline embedding model into memory."""
+    from services.model_manager import model_manager
+    data = request.get_json(silent=True) or {}
+    model_id = (data.get("model_id") or data.get("model_name") or "").strip()
+    res = model_manager.load_model(model_id)
     return jsonify(res)
 
 

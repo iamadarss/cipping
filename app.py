@@ -12,33 +12,34 @@ from pathlib import Path
 # ---------------------------------------------------------------
 def _ensure_environment():
     project_root = Path(__file__).resolve().parent
-    venv_python = project_root / ".venv" / "Scripts" / "python.exe"
+    candidates = [
+        project_root / ".venv" / "Scripts" / "python.exe",
+        project_root.parent / ".venv" / "Scripts" / "python.exe",
+    ]
+    venv_python = next((p for p in candidates if p.is_file()), None)
     current_python = Path(sys.executable).resolve()
 
-    # Already running with this project's .venv
-    try:
-        if current_python == venv_python.resolve():
-            return
-    except OSError:
-        pass
-
-    # Project .venv exists and running directly → relaunch with it
-    if __name__ == "__main__" and venv_python.is_file():
-        print(f"Using project interpreter: {venv_python}")
+    if venv_python is not None:
         try:
-            ret = subprocess.call(
-                [
-                    str(venv_python),
-                    str(Path(__file__).resolve()),
-                    *sys.argv[1:],
-                ]
-            )
-            sys.exit(ret)
-        except KeyboardInterrupt:
-            sys.exit(0)
+            if current_python == venv_python.resolve():
+                return
+        except OSError:
+            pass
 
-    # .venv not found; continue with current interpreter
-    if __name__ == "__main__" and not venv_python.is_file():
+        if __name__ == "__main__":
+            print(f"Using project interpreter: {venv_python}")
+            try:
+                ret = subprocess.call(
+                    [
+                        str(venv_python),
+                        str(Path(__file__).resolve()),
+                        *sys.argv[1:],
+                    ]
+                )
+                sys.exit(ret)
+            except KeyboardInterrupt:
+                sys.exit(0)
+    elif __name__ == "__main__":
         print("[Warning] .venv not found; running with current Python interpreter.")
 
 

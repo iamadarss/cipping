@@ -76,6 +76,7 @@ safetensors==0.8.0
 scenedetect==0.7.1
 scikit-learn==1.9.0
 scipy>=1.11.0
+sentence-transformers>=3.0.0
 setuptools==83.0.0
 shellingham==1.5.4
 six==1.17.0

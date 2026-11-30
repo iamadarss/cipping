@@ -1025,7 +1025,7 @@
     </div>
 
     <!-- Scripts -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="/static/js/lucide.min.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             lucide.createIcons();
@@ -1676,7 +1676,7 @@
                     const res = await fetch("/api/models/embeddings");
                     const data = await res.json();
                     if (data.success) {
-                        renderEmbeddingModels(data.models, data.active_model_id);
+                        renderEmbeddingModels(data.models, data.active_model_id, data);
                         if (data.storage_dir && document.getElementById("embeddingStorageDir")) {
                             document.getElementById("embeddingStorageDir").textContent = data.storage_dir;
                         }
@@ -1686,10 +1686,17 @@
                 }
             }
 
-            function renderEmbeddingModels(models, activeModelId) {
+            function renderEmbeddingModels(models, activeModelId, meta) {
                 const container = document.getElementById("embeddingModelsGridContainer");
                 if (!container) return;
                 container.innerHTML = "";
+
+                if (meta && meta.dependency_ok === false && meta.dependency_error) {
+                    const warn = document.createElement("div");
+                    warn.style.cssText = "grid-column: 1 / -1; padding: 10px 14px; border-radius: 8px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #EF4444; font-size: 12px;";
+                    warn.textContent = meta.dependency_error;
+                    container.appendChild(warn);
+                }
 
                 let hasActiveDownload = false;
 
@@ -1698,19 +1705,30 @@
                     card.className = `model-card ${m.is_active ? "is-active" : ""}`;
 
                     let badgeHtml = "";
-                    if (m.is_active) {
-                        badgeHtml = `<span class="badge-active">Active Offline Model</span>`;
-                    } else if (m.status === "installed") {
-                        badgeHtml = `<span class="badge-installed">Downloaded</span>`;
-                    } else if (m.status === "downloading") {
+                    if (m.status === "downloading") {
                         badgeHtml = `<span class="badge-active" style="background:#F59E0B; color:#000;">Downloading...</span>`;
                         hasActiveDownload = true;
+                    } else if (m.status === "installing") {
+                        badgeHtml = `<span class="badge-active" style="background:#F59E0B; color:#000;">Installing...</span>`;
+                        hasActiveDownload = true;
+                    } else if (m.status === "loading") {
+                        badgeHtml = `<span class="badge-active" style="background:#06B6D4; color:#000;">Loading...</span>`;
+                    } else if (m.status === "failed") {
+                        badgeHtml = `<span class="badge-available" style="background:rgba(239,68,68,0.15); color:#EF4444;">Failed</span>`;
+                    } else if (m.status === "not_ready") {
+                        badgeHtml = `<span class="badge-available" style="background:rgba(239,68,68,0.15); color:#EF4444;">Not Ready</span>`;
+                    } else if (m.is_loaded) {
+                        badgeHtml = `<span class="badge-active">Active Model (Loaded)</span>`;
+                    } else if (m.is_selected && (m.installed || m.status === "ready")) {
+                        badgeHtml = `<span class="badge-installed">Selected (Not Loaded)</span>`;
+                    } else if (m.installed || m.status === "ready") {
+                        badgeHtml = `<span class="badge-installed">Ready</span>`;
                     } else {
-                        badgeHtml = `<span class="badge-available">Available</span>`;
+                        badgeHtml = `<span class="badge-available">Not Downloaded</span>`;
                     }
 
                     let downloadProgressHtml = "";
-                    if (m.status === "downloading" && m.download_job) {
+                    if ((m.status === "downloading" || m.status === "installing") && m.download_job) {
                         const job = m.download_job;
                         downloadProgressHtml = `
                             <div style="margin-top: 8px;">
@@ -1723,36 +1741,41 @@
                                 </div>
                             </div>
                         `;
-                    } else if (m.download_job && m.download_job.status === "error") {
+                    } else if (m.status === "failed" && m.download_job) {
                         downloadProgressHtml = `
                             <div style="margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(239,68,68,0.12); color: #EF4444; font-size: 11px;">
-                                Download error: ${m.download_job.error || "Unknown error"}
+                                ${m.download_job.error || "Download failed"}
                             </div>
                         `;
                     }
 
                     let actionsHtml = "";
-                    if (m.status === "downloading") {
+                    if (m.status === "downloading" || m.status === "installing") {
                         actionsHtml = `
-                            <div style="display:flex; align-items:center; justify-content:center; padding: 6px; font-size:12px; color:#F59E0B; gap:6px;">
-                                <span class="spinner" style="width:14px; height:14px;"></span> Downloading Model Weights...
-                            </div>
+                            <button class="btn btn-secondary btn-sm btn-cancel-download-emb" data-model="${m.id}" style="color:#EF4444;">
+                                Cancel Download
+                            </button>
                         `;
-                    } else if (m.status === "installed") {
+                    } else if (m.installed || m.status === "ready" || m.status === "loading" || m.status === "not_ready") {
                         actionsHtml = `
                             <div style="display:flex; gap:8px; width:100%; justify-content:space-between;">
-                                <button class="btn btn-sm ${m.is_active ? "btn-secondary" : "btn-primary"} btn-set-active-emb" data-model="${m.id}" ${m.is_active ? "disabled" : ""}>
-                                    ${m.is_active ? "Active Model" : "Set Active"}
-                                </button>
-                                <button class="btn btn-secondary btn-sm btn-delete-emb" data-model="${m.id}" style="color:#EF4444;" title="Delete model to free disk space">
-                                    <svg data-lucide="trash-2" width="14" height="14"></svg>
-                                </button>
+                                <div style="display:flex; gap:6px;">
+                                    <button class="btn btn-sm ${m.is_loaded ? "btn-secondary" : "btn-primary"} btn-set-active-emb" data-model="${m.id}" ${m.is_loaded ? "disabled" : ""}>
+                                        ${m.is_loaded ? "Active Model" : (m.is_selected ? "Load &amp; Activate" : "Select &amp; Load")}
+                                    </button>
+                                </div>
+                                ${!m.is_loaded ? `
+                                    <button class="btn btn-secondary btn-sm btn-delete-emb" data-model="${m.id}" style="color:#EF4444;" title="Delete model to free disk space">
+                                        <svg data-lucide="trash-2" width="14" height="14"></svg>
+                                    </button>
+                                ` : ''}
                             </div>
                         `;
                     } else {
+                        const btnLabel = m.status === "failed" ? `Retry Download (${m.size_str})` : `Download (${m.size_str})`;
                         actionsHtml = `
                             <button class="btn btn-primary btn-sm btn-start-download-emb" data-model="${m.id}" data-size="${m.size_str}">
-                                <svg data-lucide="download" width="14" height="14"></svg> Download (${m.size_str})
+                                <svg data-lucide="download" width="14" height="14"></svg> ${btnLabel}
                             </button>
                         `;
                     }
@@ -1807,6 +1830,38 @@
                             if (window.UpClipToast) window.UpClipToast.show(`Active offline model set to ${mid}`, 'success');
                             loadEmbeddingModels();
                         } else alert(resData.message);
+                    });
+                });
+
+                container.querySelectorAll(".btn-cancel-download-emb").forEach(b => {
+                    b.addEventListener("click", async () => {
+                        const mid = b.dataset.model;
+                        await fetch("/api/models/embeddings/cancel", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ model_id: mid })
+                        });
+                        loadEmbeddingModels();
+                    });
+                });
+
+                container.querySelectorAll(".btn-load-emb").forEach(b => {
+                    b.addEventListener("click", async () => {
+                        const mid = b.dataset.model;
+                        b.disabled = true;
+                        b.textContent = "Loading...";
+                        const res = await fetch("/api/models/embeddings/load", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ model_id: mid })
+                        });
+                        const resData = await res.json();
+                        if (resData.success) {
+                            if (window.UpClipToast) window.UpClipToast.show(resData.message, 'success');
+                        } else {
+                            alert(resData.message || "Failed to load model.");
+                        }
+                        loadEmbeddingModels();
                     });
                 });
 

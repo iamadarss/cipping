@@ -395,7 +395,7 @@ const ENGINE_SWITCH_CONFIG = [
         toggle: 'whisperToggle', status: 'whisperStatus', subfields: 'whisperSubfields', onChange: (checked) => {
             if (checked) {
                 const subToggle = document.getElementById('useUploadedSubtitlesToggle');
-                if (subToggle && subToggle.checked && !state.uploadedSubtitle) {
+                if (subToggle && subToggle.checked) {
                     subToggle.checked = false;
                     updateSwitchUI('useUploadedSubtitlesToggle', 'useUploadedSubtitlesStatus', 'customSubSubfields');
                 }
@@ -567,18 +567,18 @@ async function uploadSubtitleFile(file) {
         return;
     }
 
+    // Clear previous SRT state before uploading replacement
+    state.uploadedSubtitle = null;
+    state.uploadedSubtitleMeta = null;
+
     const formData = new FormData();
     formData.append('subtitle', file);
-
-    const sStatus = document.getElementById('settingsSubStatusText');
-    if (sStatus) sStatus.textContent = `Uploading ${file.name}...`;
 
     try {
         const res = await fetch('/upload/subtitle', { method: 'POST', body: formData });
         const data = await res.json();
         if (!data.success) {
             if (window.UpClipToast) window.UpClipToast.show('Upload error: ' + (data.error || 'Failed'), 'error');
-            if (sStatus) sStatus.textContent = 'Upload failed. Try again.';
             return;
         }
 
@@ -597,7 +597,7 @@ async function uploadSubtitleFile(file) {
         const words1 = document.getElementById('subDisplayWords');
         if (words1) words1.textContent = `${data.word_count || 0} words`;
 
-        // Update Step 2 UI
+        // Update Step 2 UI (keep drop zone label as "Drop SRT File", show filename below)
         const subToggle = document.getElementById('useUploadedSubtitlesToggle');
         if (subToggle) {
             subToggle.checked = true;
@@ -611,7 +611,8 @@ async function uploadSubtitleFile(file) {
         if (segs2) segs2.textContent = `${data.segments_count || 0} segs`;
         const dur2 = document.getElementById('settingsSubDur');
         if (dur2) dur2.textContent = formatTime(data.duration || 0);
-        if (sStatus) sStatus.textContent = `Active subtitle: ${data.filename}`;
+        const sStatus = document.getElementById('settingsSubStatusText');
+        if (sStatus) sStatus.textContent = 'Drop SRT File';
 
         // Turn Whisper OFF automatically when custom subtitle loaded
         const whisperToggle = document.getElementById('whisperToggle');
@@ -646,7 +647,7 @@ function removeUploadedSubtitle() {
     const input2 = document.getElementById('settingsSubFileInput');
     if (input2) input2.value = '';
     const sStatus = document.getElementById('settingsSubStatusText');
-    if (sStatus) sStatus.textContent = 'Drop .SRT, .VTT, .JSON here or click to browse';
+    if (sStatus) sStatus.textContent = 'Drop SRT File';
 
     const subToggle = document.getElementById('useUploadedSubtitlesToggle');
     if (subToggle) {
@@ -1128,11 +1129,13 @@ function collectSettings() {
 
     const settings = {
         clipping_engine: document.getElementById('cfgClippingEngineSelect')?.value || document.getElementById('cfgClippingEngine')?.value || 'offline',
+        ai_output_format: document.getElementById('cfgAiOutputFormat')?.value || 'standard',
+        naming_mode: document.getElementById('clipNamingMode')?.value || 'offline',
         language: document.getElementById('langTranscript') ? document.getElementById('langTranscript').value : 'auto',
         subtitle_language: document.getElementById('langSubtitle') ? document.getElementById('langSubtitle').value : 'auto',
         aspect: checkedAspect ? checkedAspect.value : '9:16',
         clipping_mode: mode,
-        naming: checkedNaming ? checkedNaming.value : 'content',
+        naming: checkedNaming ? checkedNaming.value : 'sequential',
         naming_prefix: document.getElementById('clipNamingPrefix') ? document.getElementById('clipNamingPrefix').value : 'Clip_',
         naming_format: document.getElementById('clipNamingFormat') ? document.getElementById('clipNamingFormat').value : '001',
         quality: document.getElementById('exportQuality') ? document.getElementById('exportQuality').value : 'original',
@@ -1312,6 +1315,15 @@ function updateProgressUI(data) {
             if (stageTitle) stageTitle.textContent = 'Clips Generated Successfully!';
             if (stageDesc) stageDesc.textContent = 'All video clips, transcripts, and subtitles rendered.';
             addLog('✅ Pipeline completed successfully!', 'success');
+            if (data.result && data.result.token_usage && data.result.token_usage.actual) {
+                const act = data.result.token_usage.actual;
+                const wrap = document.getElementById('actualTokenUsageWrap');
+                const tot = document.getElementById('actualTotalTokens');
+                const io = document.getElementById('actualInOutTokens');
+                if (wrap) wrap.hidden = false;
+                if (tot) tot.textContent = act.actual_total_tokens || 0;
+                if (io) io.textContent = `${act.actual_input_tokens || 0} in / ${act.actual_output_tokens || 0} out`;
+            }
             handlePipelineDone(data.result);
         } else if (data.status === 'error') {
             addLog('❌ Pipeline failed: ' + data.error, 'error-line');
@@ -1578,9 +1590,6 @@ function renderReviewGrid() {
         card.setAttribute('data-clip-name', clip.name);
         card.setAttribute('data-idx', idx);
 
-        const viralScore = clip.viral_score !== undefined ? Math.round(clip.viral_score) : (clip.score !== undefined ? Math.round(clip.score) : null);
-        const grade = clip.grade || (viralScore !== null ? (viralScore >= 85 ? 'A+' : viralScore >= 75 ? 'A' : viralScore >= 60 ? 'B' : 'C') : '');
-        const rankBadge = clip.rank_badge || '';
         const durText = clip.duration ? `${Math.round(clip.duration)}s` : 'Clip';
         const tags = (clip.hashtags && clip.hashtags.length) ? clip.hashtags : (clip.keywords || []);
 
@@ -1588,20 +1597,9 @@ function renderReviewGrid() {
             <input type="checkbox" class="review-clip-checkbox" data-idx="${idx}" style="position: absolute; top: 10px; left: 10px; z-index: 10; width: 18px; height: 18px; cursor: pointer;">
             <div class="project-thumb-wrap" style="position: relative; aspect-ratio: ${cardAspectRatio}; background: #000; overflow: hidden; border-radius: var(--radius-sm); cursor: pointer;" data-action="preview" data-idx="${idx}">
                 <img class="project-thumb" src="${thumbUrl}" alt="Clip thumbnail" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null; this.src='/static/img/default_thumb.png'">
-                ${viralScore !== null ? `
-                    <div style="position: absolute; top: 8px; right: 8px; z-index: 5; background: rgba(16, 185, 129, 0.9); backdrop-filter: blur(4px); color: #fff; font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); display:flex; align-items:center; gap:4px;">
-                        <span>${viralScore}/100</span>
-                        ${grade ? `<span style="background:rgba(0,0,0,0.3); padding:1px 4px; border-radius:3px; font-size:9px;">${grade}</span>` : ''}
-                    </div>
-                ` : ''}
                 <div class="play-overlay" style="position: absolute; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity var(--transition-fast);">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                 </div>
-                ${rankBadge ? `
-                    <div style="position: absolute; bottom: 30px; left: 6px; right: 6px; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; color: #fbbf24; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid rgba(251, 191, 36, 0.35);">
-                        ${rankBadge}
-                    </div>
-                ` : ''}
                 <div style="position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 4px; font-size: 10px; font-family: var(--font-mono); color: #fff;">
                     ${durText}
                 </div>
@@ -2550,9 +2548,6 @@ async function loadActiveProject() {
             state.clips = clipsList.map(c => ({
                 name: c.filename || c.name,
                 url: c.url || `/download/clip/${encodeURIComponent(c.filename || c.name)}`,
-                viral_score: c.viral_score !== undefined ? c.viral_score : c.score,
-                grade: c.grade,
-                rank_badge: c.rank_badge,
                 duration: c.duration,
                 hashtags: c.hashtags || [],
                 keywords: c.keywords || []
@@ -2579,9 +2574,6 @@ async function loadActiveProject() {
                 state.clips = data.project.clips.map(c => ({
                     name: c.filename || c.name,
                     url: c.url || `/download/clip/${encodeURIComponent(c.filename || c.name)}`,
-                    viral_score: c.viral_score !== undefined ? c.viral_score : c.score,
-                    grade: c.grade,
-                    rank_badge: c.rank_badge,
                     duration: c.duration,
                     hashtags: c.hashtags || [],
                     keywords: c.keywords || []
@@ -4127,6 +4119,13 @@ function restoreClipSettings() {
         if (s.clip_duration && document.getElementById('clipDuration')) {
             document.getElementById('clipDuration').value = s.clip_duration;
         }
+        if (s.ai_output_format && document.getElementById('cfgAiOutputFormat')) {
+            document.getElementById('cfgAiOutputFormat').value = s.ai_output_format;
+            if (typeof window.updateTokenEstimate === 'function') window.updateTokenEstimate();
+        }
+        if (s.naming_mode && document.getElementById('clipNamingMode')) {
+            document.getElementById('clipNamingMode').value = s.naming_mode;
+        }
         if (s.naming) {
             const namingRadio = document.querySelector(`input[name="naming"][value="${s.naming}"]`);
             if (namingRadio) namingRadio.checked = true;
@@ -4217,17 +4216,6 @@ function restoreClipSettings() {
         }
         if (s.emotion_detection_enabled !== undefined && document.getElementById('emotionDetectionToggle')) {
             document.getElementById('emotionDetectionToggle').checked = s.emotion_detection_enabled;
-        }
-        if (s.viral_ranking_enabled !== undefined && document.getElementById('viralRankingToggle')) {
-            document.getElementById('viralRankingToggle').checked = s.viral_ranking_enabled;
-        }
-        if (s.min_viral_score && document.getElementById('minViralScoreRange')) {
-            document.getElementById('minViralScoreRange').value = s.min_viral_score;
-            const viralDisplay = document.getElementById('viralScoreDisplay');
-            if (viralDisplay) viralDisplay.textContent = `${s.min_viral_score}+`;
-        }
-        if (s.hook_detection_enabled !== undefined && document.getElementById('hookDetectionToggle')) {
-            document.getElementById('hookDetectionToggle').checked = s.hook_detection_enabled;
         }
         if (s.keyword_extraction_enabled !== undefined && document.getElementById('keywordExtractionToggle')) {
             document.getElementById('keywordExtractionToggle').checked = s.keyword_extraction_enabled;
@@ -4656,7 +4644,7 @@ if (previewLink) {
 }
 
 // -------------------------------------------------------------
-// Clipping Mode Selector & Clip Naming Mutual Blur/Fade UX
+// Clipping Mode, AI Output Format Token Estimate & Clip Naming UX
 // -------------------------------------------------------------
 (function initModeAndNamingUX() {
     const modeSelect = document.getElementById('cfgClippingEngineSelect');
@@ -4668,14 +4656,39 @@ if (previewLink) {
         });
     }
 
+    const formatSelect = document.getElementById('cfgAiOutputFormat');
+    function updateTokenEstimate() {
+        const fmt = formatSelect ? formatSelect.value : 'standard';
+        const durSec = (state.currentMetadata && state.currentMetadata.duration) ? Number(state.currentMetadata.duration) : 180;
+        const estPromptChars = Math.max(450, Math.round(durSec * 12) + 320);
+        const estIn = Math.max(1, Math.round(estPromptChars / 4));
+        const perClipOut = fmt === 'minimal' ? 24 : (fmt === 'detailed' ? 92 : 52);
+        const estOut = 16 + (5 * perClipOut);
+        const estInEl = document.getElementById('estInputTokens');
+        const estOutEl = document.getElementById('estOutputTokens');
+        const estTotEl = document.getElementById('estTotalTokens');
+        if (estInEl) estInEl.textContent = `~${estIn}`;
+        if (estOutEl) estOutEl.textContent = `~${estOut}`;
+        if (estTotEl) estTotEl.textContent = `~${estIn + estOut}`;
+    }
+    window.updateTokenEstimate = updateTokenEstimate;
+    if (formatSelect) {
+        formatSelect.addEventListener('change', () => {
+            updateTokenEstimate();
+            if (typeof saveSettings === 'function') saveSettings();
+        });
+    }
+    updateTokenEstimate();
+
+    const namingModeSelect = document.getElementById('clipNamingMode');
     function updateNamingUIState() {
         const checked = document.querySelector('input[name="naming"]:checked');
-        const mode = checked ? checked.value : 'content';
+        const mode = checked ? checked.value : 'sequential';
         const cardContent = document.getElementById('namingCardContent');
         const cardSeq = document.getElementById('namingCardSequential');
         const seqFields = document.getElementById('namingSequentialFields');
         const prefixInput = document.getElementById('clipNamingPrefix');
-        const formatSelect = document.getElementById('clipNamingFormat');
+        const numFormatSelect = document.getElementById('clipNamingFormat');
 
         if (mode === 'content') {
             if (cardContent) {
@@ -4694,7 +4707,7 @@ if (previewLink) {
                 seqFields.style.pointerEvents = 'none';
             }
             if (prefixInput) prefixInput.disabled = true;
-            if (formatSelect) formatSelect.disabled = true;
+            if (numFormatSelect) numFormatSelect.disabled = true;
         } else {
             if (cardContent) {
                 cardContent.classList.remove('active');
@@ -4712,8 +4725,18 @@ if (previewLink) {
                 seqFields.style.pointerEvents = 'auto';
             }
             if (prefixInput) prefixInput.disabled = false;
-            if (formatSelect) formatSelect.disabled = false;
+            if (numFormatSelect) numFormatSelect.disabled = false;
         }
+    }
+
+    if (namingModeSelect) {
+        namingModeSelect.addEventListener('change', () => {
+            const targetVal = namingModeSelect.value === 'online' ? 'content' : 'sequential';
+            const r = document.querySelector(`input[name="naming"][value="${targetVal}"]`);
+            if (r) r.checked = true;
+            updateNamingUIState();
+            if (typeof saveSettings === 'function') saveSettings();
+        });
     }
 
     window.updateNamingUIState = updateNamingUIState;

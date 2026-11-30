@@ -94,27 +94,115 @@ LLM_PROVIDERS: Dict[str, Dict[str, Any]] = {
     },
 }
 
-CLIP_RESPONSE_SCHEMA: Dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "total_clips": {"type": "integer"},
-        "clips": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string"},
-                    "viral_score": {"type": "integer"},
-                    "start_time": {"type": "number"},
-                    "end_time": {"type": "number"},
-                    "duration_sec": {"type": "number"},
+OUTPUT_FORMATS: Dict[str, Dict[str, Any]] = {
+    "minimal": {
+        "label": "Minimal",
+        "fields": ["start_time", "end_time"],
+        "est_output_tokens_per_clip": 24,
+        "example": '{"clips": [{"start_time": 12.5, "end_time": 45.8}]}',
+    },
+    "standard": {
+        "label": "Standard",
+        "fields": ["title", "start_time", "end_time", "duration"],
+        "est_output_tokens_per_clip": 52,
+        "example": '{"clips": [{"title": "Example Clip", "start_time": 12.5, "end_time": 45.8, "duration": 33.3}]}',
+    },
+    "detailed": {
+        "label": "Detailed",
+        "fields": ["title", "start_time", "end_time", "duration", "description"],
+        "est_output_tokens_per_clip": 92,
+        "example": '{"clips": [{"title": "Example Clip", "start_time": 12.5, "end_time": 45.8, "duration": 33.3, "description": "Short clip description"}]}',
+    },
+}
+
+_FIELD_SCHEMAS: Dict[str, Dict[str, Any]] = {
+    "title": {"type": "string"},
+    "start_time": {"type": "number"},
+    "end_time": {"type": "number"},
+    "duration": {"type": "number"},
+    "description": {"type": "string"},
+}
+
+
+def get_output_schema(output_format: str = "standard") -> Dict[str, Any]:
+    """Build JSON schema containing only fields for the selected AI Output Format."""
+    fmt = (output_format or "standard").lower().strip()
+    if fmt not in OUTPUT_FORMATS:
+        fmt = "standard"
+    fields = OUTPUT_FORMATS[fmt]["fields"]
+    return {
+        "type": "object",
+        "properties": {
+            "clips": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {f: _FIELD_SCHEMAS[f] for f in fields},
+                    "required": ["start_time", "end_time"],
                 },
-                "required": ["title", "viral_score", "start_time", "end_time", "duration_sec"],
             },
         },
-    },
-    "required": ["total_clips", "clips"],
-}
+        "required": ["clips"],
+    }
+
+
+def estimate_clipping_tokens(
+    prompt_chars: int,
+    output_format: str = "standard",
+    expected_clips: int = 5,
+) -> Dict[str, int]:
+    """Estimate input, output, and total tokens for a given prompt size and output format."""
+    fmt = (output_format or "standard").lower().strip()
+    if fmt not in OUTPUT_FORMATS:
+        fmt = "standard"
+    est_in = max(1, round(prompt_chars / 4))
+    est_out = 16 + (max(1, int(expected_clips or 5)) * OUTPUT_FORMATS[fmt]["est_output_tokens_per_clip"])
+    return {
+        "estimated_input_tokens": est_in,
+        "estimated_output_tokens": est_out,
+        "estimated_total_tokens": est_in + est_out,
+    }
+
+
+def parse_clip_json(raw_text: str) -> Dict[str, Any]:
+    """
+    Robustly parse the first valid JSON object/array from an LLM response,
+    preventing 'Extra data' errors from trailing text or multiple JSON objects.
+    """
+    if not raw_text or not raw_text.strip():
+        raise ValueError("AI provider returned an empty response.")
+
+    text = raw_text.strip()
+    # Strip markdown code fences if present
+    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, flags=re.IGNORECASE)
+    if fence_match:
+        text = fence_match.group(1).strip()
+    else:
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text).strip()
+
+    decoder = json.JSONDecoder()
+    # Find first '{' or '[' and decode a single JSON value
+    obj_idx = text.find("{")
+    arr_idx = text.find("[")
+    if obj_idx == -1 and arr_idx == -1:
+        raise ValueError(f"No JSON object found in AI response: {text[:200]}")
+
+    if obj_idx == -1:
+        start_idx = arr_idx
+    elif arr_idx == -1:
+        start_idx = obj_idx
+    else:
+        start_idx = min(obj_idx, arr_idx)
+
+    parsed, _ = decoder.raw_decode(text, start_idx)
+    if isinstance(parsed, list):
+        return {"clips": parsed}
+    if isinstance(parsed, dict):
+        return parsed
+    raise ValueError(f"Expected JSON object or array, got {type(parsed).__name__}")
+
+
+CLIP_RESPONSE_SCHEMA: Dict[str, Any] = get_output_schema("standard")
 
 
 def _http_post_json(url: str, headers: Dict[str, str], payload: Dict[str, Any], timeout: int = 60) -> Dict[str, Any]:
@@ -182,7 +270,7 @@ class GeminiClipper:
         prompt: str,
         model: Optional[str] = None,
         json_schema: Optional[Dict[str, Any]] = None,
-    ) -> tuple[str, str]:
+    ) -> tuple[str, str, Optional[Dict[str, int]]]:
         """Invoke Gemini via generate_content (primary) with Interactions API and fallback model resilience."""
         candidates = []
         for m in (model or self.model or self.DEFAULT_MODEL, self.FALLBACK_MODEL):
@@ -194,13 +282,33 @@ class GeminiClipper:
             if hasattr(client, "models"):
                 try:
                     from google.genai import types
-                    cfg = (
-                        types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2)
-                        if json_schema
-                        else None
-                    )
+                    cfg = None
+                    if json_schema:
+                        try:
+                            cfg = types.GenerateContentConfig(
+                                response_mime_type="application/json",
+                                response_schema=json_schema,
+                                temperature=0.2,
+                            )
+                        except Exception:
+                            cfg = types.GenerateContentConfig(
+                                response_mime_type="application/json",
+                                temperature=0.2,
+                            )
                     response = client.models.generate_content(model=m, contents=prompt, config=cfg)
-                    return (response.text or "").strip(), m
+                    usage = None
+                    um = getattr(response, "usage_metadata", None)
+                    if um is not None:
+                        in_t = getattr(um, "prompt_token_count", None)
+                        out_t = getattr(um, "candidates_token_count", None)
+                        tot_t = getattr(um, "total_token_count", None)
+                        if in_t is not None or out_t is not None:
+                            usage = {
+                                "actual_input_tokens": int(in_t or 0),
+                                "actual_output_tokens": int(out_t or 0),
+                                "actual_total_tokens": int(tot_t or ((in_t or 0) + (out_t or 0))),
+                            }
+                    return (response.text or "").strip(), m, usage
                 except Exception as e:
                     last_err = e
                     err_str = str(e)
@@ -220,7 +328,7 @@ class GeminiClipper:
                     interaction = client.interactions.create(**kwargs)
                     if getattr(interaction, "status", None) == "failed":
                         raise RuntimeError(f"Gemini interaction failed: {getattr(interaction, 'errors', None)}")
-                    return (interaction.output_text or "").strip(), m
+                    return (interaction.output_text or "").strip(), m, None
                 except Exception as e:
                     last_err = e
                     if "404" in str(e) or "NOT_FOUND" in str(e):
@@ -236,8 +344,8 @@ class GeminiClipper:
         prompt: str,
         api_key: Optional[str] = None,
         model: Optional[str] = None,
-        json_mode: bool = False,
-    ) -> tuple[str, str]:
+        json_schema: Optional[Dict[str, Any]] = None,
+    ) -> tuple[str, str, Optional[Dict[str, int]]]:
         """Dispatch prompt to the configured LLM provider."""
         prov = self.provider
         meta = LLM_PROVIDERS[prov]
@@ -253,7 +361,7 @@ class GeminiClipper:
                 client,
                 prompt,
                 model=used_model,
-                json_schema=CLIP_RESPONSE_SCHEMA if json_mode else None,
+                json_schema=json_schema,
             )
 
         if prov == "anthropic":
@@ -263,15 +371,21 @@ class GeminiClipper:
                 headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
                 payload={
                     "model": used_model,
-                    "max_tokens": 2048 if json_mode else 64,
+                    "max_tokens": 2048 if json_schema else 64,
                     "messages": [{"role": "user", "content": prompt}],
                 },
             )
             content = resp.get("content") or []
             text = "".join(block.get("text", "") for block in content if isinstance(block, dict))
-            return text.strip(), used_model
+            u = resp.get("usage") or {}
+            usage = None
+            if u:
+                in_t = int(u.get("input_tokens", 0) or 0)
+                out_t = int(u.get("output_tokens", 0) or 0)
+                usage = {"actual_input_tokens": in_t, "actual_output_tokens": out_t, "actual_total_tokens": in_t + out_t}
+            return text.strip(), used_model, usage
 
-        # OpenAI-compatible providers (openai, groq, openrouter, deepseek, mistral, together, custom)
+        # OpenAI-compatible providers
         base = (self.base_url or meta["base_url"]).rstrip("/")
         if not base:
             raise ValueError(f"Base URL is required for {meta['name']}.")
@@ -281,25 +395,31 @@ class GeminiClipper:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.2,
         }
-        if json_mode and prov in ("openai", "groq", "deepseek", "mistral"):
+        if json_schema and prov in ("openai", "groq", "deepseek", "mistral"):
             payload["response_format"] = {"type": "json_object"}
         resp = _http_post_json(url, headers={"Authorization": f"Bearer {key}"}, payload=payload)
         choices = resp.get("choices") or []
         if not choices:
             raise RuntimeError(f"{meta['name']} returned an empty response.")
         text = ((choices[0].get("message") or {}).get("content") or "").strip()
-        return text, used_model
+        u = resp.get("usage") or {}
+        usage = None
+        if u:
+            in_t = int(u.get("prompt_tokens", 0) or 0)
+            out_t = int(u.get("completion_tokens", 0) or 0)
+            usage = {"actual_input_tokens": in_t, "actual_output_tokens": out_t, "actual_total_tokens": int(u.get("total_tokens", in_t + out_t) or (in_t + out_t))}
+        return text, used_model, usage
 
     def test_connection(self, api_key: Optional[str] = None) -> Dict[str, Any]:
         """Verify the configured provider API key with a fast minimal request."""
         meta = LLM_PROVIDERS[self.provider]
         try:
             ping_model = self.DEFAULT_MODEL if self.provider == "gemini" else None
-            text, used_model = self._generate_provider_text(
+            text, used_model, _ = self._generate_provider_text(
                 "Ping. Respond with OK.",
                 api_key=api_key,
                 model=ping_model,
-                json_mode=False,
+                json_schema=None,
             )
             return {
                 "success": True,
@@ -326,94 +446,105 @@ class GeminiClipper:
         min_duration: float = 45.0,
         max_duration: float = 120.0,
         language_hint: Optional[str] = None,
+        output_format: str = "standard",
     ) -> Dict[str, Any]:
         """
-        Analyze normalized transcript and extract viral short-form clips.
-        Guarantees structured JSON output with exact timestamps and dynamic durations.
+        Analyze normalized transcript and extract short-form clips using the selected AI Output Format.
         """
         if not transcript_segments:
             return {"total_clips": 0, "clips": [], "error": "Transcript is empty"}
 
-        # Format transcript with timestamps
-        formatted_transcript = TranscriptParser.format_for_ai(transcript_segments)
-        transcript_total_dur = max(0.1, transcript_segments[-1]["end"] - transcript_segments[0]["start"])
+        fmt = (output_format or "standard").lower().strip()
+        if fmt not in OUTPUT_FORMATS:
+            fmt = "standard"
+        fmt_meta = OUTPUT_FORMATS[fmt]
+        allowed_fields = fmt_meta["fields"]
+        schema = get_output_schema(fmt)
 
+        formatted_transcript = TranscriptParser.format_for_ai(transcript_segments)
         if target_clip_count and target_clip_count > 0:
             clip_count_instruction = f"Target exactly {target_clip_count} clips if the content supports it."
         else:
-            clip_count_instruction = "Identify 3 to 7 of the most engaging, viral-worthy standalone segments."
+            clip_count_instruction = "Identify 3 to 7 engaging standalone segments."
 
-        prompt = f"""
-You are an expert viral content strategist and video editor specializing in YouTube Shorts, Instagram Reels, and TikTok clips.
+        field_rules = [
+            '- "start_time" and "end_time" (required floats in seconds matching transcript timestamps).',
+        ]
+        if "title" in allowed_fields:
+            field_rules.append('- "title": concise clip title in the exact spoken language of the segment.')
+        if "duration" in allowed_fields:
+            field_rules.append('- "duration": round(end_time - start_time, 2).')
+        if "description" in allowed_fields:
+            field_rules.append('- "description": short 1-sentence summary of the clip.')
 
-Analyze the following timestamped video transcript. Identify and select the highest-potential viral clips.
+        prompt = f"""You are a video editor selecting standalone short-form clips from a timestamped transcript.
 
-## Transcript Rules & Dynamic Durations:
-1. Dynamic Clip Duration: Each clip duration MUST be between {min_duration:.0f} seconds and {max_duration:.0f} seconds. Never cut short or micro-clips below {min_duration:.0f}s unless the entire video is shorter.
-2. Complete Thoughts & Narrative Hooks:
-   - Every clip must start at a compelling hook or the beginning of a key point/story.
-   - Every clip must conclude at a complete sentence, thought, punchline, or takeaway.
-   - NEVER cut mid-sentence or mid-explanation.
-3. Language: The "title" of each clip MUST be in the exact same language (e.g. Hindi, Hinglish, English, etc.) as spoken in that segment.
-4. Timestamps: "start_time" and "end_time" must be exact float seconds matching the transcript timestamps. "duration_sec" must equal round(end_time - start_time, 2).
-5. Viral Score: Rate each clip honestly on virality potential (1 to 100), where 90+ is an exceptional viral hook, high retention, and strong payoff.
-6. {clip_count_instruction}
+Rules:
+1. Each clip duration should be between {min_duration:.0f}s and {max_duration:.0f}s (unless the entire video is shorter).
+2. Start at a strong opening and end at a complete sentence or thought.
+3. {clip_count_instruction}
+4. Output ONLY these fields per clip:
+{chr(10).join(field_rules)}
 
-## Timestamped Transcript:
+Transcript:
 {formatted_transcript}
 
-Respond ONLY with valid JSON conforming strictly to this JSON schema:
-{{
-  "total_clips": <integer count of returned clips>,
-  "clips": [
-    {{
-      "title": "<Catchy Viral Clip Name in the transcript's language>",
-      "viral_score": <integer between 1 and 100>,
-      "start_time": <float start seconds>,
-      "end_time": <float end seconds>,
-      "duration_sec": <float duration seconds>
-    }}
-  ]
-}}
-"""
+Respond ONLY with valid JSON matching this structure (no extra text or markdown):
+{fmt_meta["example"]}"""
+
+        est_usage = estimate_clipping_tokens(len(prompt), fmt, target_clip_count or 5)
 
         try:
-            raw_text, used_model = self._generate_provider_text(
+            raw_text, used_model, actual_usage = self._generate_provider_text(
                 prompt,
                 api_key=api_key,
                 model=model,
-                json_mode=True,
+                json_schema=schema,
             )
-            cleaned_json = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip())
-            # Extract JSON object if model wrapped it with prose
-            if not cleaned_json.startswith("{"):
-                m_obj = re.search(r"\{[\s\S]*\}", cleaned_json)
-                if m_obj:
-                    cleaned_json = m_obj.group(0)
-            data = json.loads(cleaned_json)
+            logger.debug("Raw AI clipping response (%s, %s): %s", self.provider, fmt, raw_text[:1000])
+            data = parse_clip_json(raw_text)
 
-            raw_clips = data.get("clips", [])
+            raw_clips = data.get("clips")
+            if not isinstance(raw_clips, list):
+                raise ValueError("AI JSON response missing 'clips' array.")
+
             valid_clips = []
             for item in raw_clips:
-                st = round(float(item.get("start_time", 0.0)), 2)
-                et = round(float(item.get("end_time", 0.0)), 2)
+                if not isinstance(item, dict):
+                    continue
+                if "start_time" not in item or "end_time" not in item:
+                    continue
+                try:
+                    st = round(float(item["start_time"]), 2)
+                    et = round(float(item["end_time"]), 2)
+                except (TypeError, ValueError):
+                    continue
+                if et <= st:
+                    continue
                 dur = round(et - st, 2)
-                if et > st and dur >= min(min_duration * 0.7, transcript_total_dur * 0.5):
-                    valid_clips.append({
-                        "title": str(item.get("title") or f"Viral Clip {len(valid_clips)+1}").strip(),
-                        "viral_score": int(item.get("viral_score", 85)),
-                        "start_time": st,
-                        "end_time": et,
-                        "duration_sec": dur,
-                    })
-
-            valid_clips.sort(key=lambda x: x["viral_score"], reverse=True)
+                clip_obj: Dict[str, Any] = {
+                    "start_time": st,
+                    "end_time": et,
+                    "duration_sec": dur,
+                }
+                if "title" in allowed_fields and item.get("title"):
+                    clip_obj["title"] = str(item["title"]).strip()
+                if "duration" in allowed_fields:
+                    clip_obj["duration"] = round(float(item.get("duration") or dur), 2)
+                if "description" in allowed_fields and item.get("description"):
+                    clip_obj["description"] = str(item["description"]).strip()
+                valid_clips.append(clip_obj)
 
             return {
                 "total_clips": len(valid_clips),
                 "clips": valid_clips,
+                "output_format": fmt,
                 "model_used": used_model,
                 "provider": self.provider,
+                "token_usage": {
+                    "estimated": est_usage,
+                    "actual": actual_usage,
+                },
             }
 
         except Exception as e:
@@ -421,5 +552,10 @@ Respond ONLY with valid JSON conforming strictly to this JSON schema:
             return {
                 "total_clips": 0,
                 "clips": [],
+                "output_format": fmt,
+                "token_usage": {
+                    "estimated": est_usage,
+                    "actual": None,
+                },
                 "error": str(e),
             }
